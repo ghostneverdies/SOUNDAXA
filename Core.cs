@@ -1,11 +1,10 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -17,9 +16,8 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
 
-namespace SoundDeck;
+namespace SOUNDAXA;
 
-// ===== Shared UI helpers =====
 
 internal sealed class SmoothScroll
 {
@@ -60,8 +58,6 @@ internal sealed class SmoothScroll
     public void Reset() { CompositionTarget.Rendering -= Frame; viewer = null; velocity = 0; }
 }
 
-// One display clock for both local pads and YouTube. Device readings correct its
-// speed gradually instead of moving the bar backwards at each polling interval.
 public sealed class PlaybackCursor
 {
     private bool initialized, advancing, loop;
@@ -103,7 +99,6 @@ public sealed class PlaybackCursor
     public void Reset() { initialized = advancing = false; position = correction = duration = lastTime = 0; }
 }
 
-// ===== Data models =====
 
 public sealed class LibraryState
 {
@@ -143,7 +138,7 @@ public sealed class PlaybackPosition
 
 public sealed class SoundPad : INotifyPropertyChanged
 {
-    private static readonly string[] Colors = { "#88E5C0", "#9ABEFF", "#D3ADFA", "#F4C987", "#EF9CAB", "#8EDADB" };
+    private static readonly string[] Colors = { "#E6EDF5", "#B8C7DA", "#9FB1C8", "#D6DEE8", "#C4CEDB", "#AEBACB" };
     private bool isPlaying;
     private double progress;
     private PlaybackPosition? sample;
@@ -222,14 +217,13 @@ public sealed class SoundPad : INotifyPropertyChanged
 
     public static string Time(double seconds)
     {
-        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) return "—";
+        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) return "â€”";
         var time = TimeSpan.FromSeconds(Math.Min(seconds, TimeSpan.MaxValue.TotalSeconds / 2));
         return time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{(int)time.TotalMinutes}:{time.Seconds:00}";
     }
     private void Changed(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-// ===== Library/index/persistence =====
 
 internal sealed class LibraryIndex
 {
@@ -301,7 +295,7 @@ internal sealed class LibraryIndex
 
 public sealed class LibraryAudio : IDisposable
 {
-    public static string DataDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SoundDeck");
+    public static string DataDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SOUNDAXA");
     private static string AudioDirectory => Path.Combine(DataDirectory, "Audio");
     private static string StatePath => Path.Combine(DataDirectory, "library.json");
     private static readonly JsonSerializerSettings Json = new() { ContractResolver = new CamelCasePropertyNamesContractResolver(), Formatting = Formatting.Indented };
@@ -320,7 +314,7 @@ public sealed class LibraryAudio : IDisposable
     {
         Directory.CreateDirectory(AudioDirectory);
         try { libraryLock = new FileStream(Path.Combine(DataDirectory, "library.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-        catch (IOException) { throw new IOException("SoundDeck is already open, or its data folder is locked. Close the other instance and try again."); }
+        catch (IOException) { throw new IOException("SOUNDAXA is already open, or its data folder is locked. Close the other instance and try again."); }
         if (File.Exists(StatePath))
         {
             try { State = Read(StatePath); }
@@ -330,7 +324,7 @@ public sealed class LibraryAudio : IDisposable
                 if (File.Exists(StatePath + ".bak"))
                 {
                     State = Read(StatePath + ".bak");
-                    RecoveryNotice = "The library was recovered from its backup. The damaged file was preserved in the SoundDeck data folder.";
+                    RecoveryNotice = "The library was recovered from its backup. The damaged file was preserved in the SOUNDAXA data folder.";
                 }
                 else throw new InvalidDataException("The saved library could not be read. It was preserved in " + DataDirectory + ".");
             }
@@ -571,7 +565,6 @@ internal sealed class AudioEnvelope : ISampleProvider
     }
 }
 
-// ===== Native audio routing =====
 
 public sealed class RoutingSettings
 {
@@ -601,7 +594,7 @@ public sealed class AudioDevice
 
 public static class AudioRouter
 {
-    private const string Dll = "sounddeck_router.dll";
+    private const string Dll = "SOUNDAXA_router.dll";
     private static readonly object gate = new();
     private static readonly object voiceGate = new();
     private static readonly ReadAudio callback = Read;
@@ -789,3 +782,4 @@ public sealed class RoutedOutput : IDisposable
         AudioRouter.Remove(this);
     }
 }
+

@@ -4,8 +4,6 @@ pub const RATE: usize = 48_000;
 pub const FRAMES: usize = 480;
 pub type Frame = [f32; 2];
 
-// A bounded stereo FIFO. Each consumer follows its own hardware clock. A small
-// adaptive rate correction keeps independent devices from accumulating delay.
 pub struct AudioQueue {
     frames: VecDeque<Frame>,
     phase: f64,
@@ -37,8 +35,6 @@ impl AudioQueue {
 
     pub fn read(&mut self, destination_rate: u32) -> Frame {
         let target = self.rate * 0.015;
-        // Recover immediately after a stalled consumer instead of playing old
-        // audio for seconds while clock correction slowly drains the backlog.
         if self.frames.len() > (self.rate * 0.04) as usize {
             let keep = (self.rate * 0.02) as usize;
             self.frames.drain(..self.frames.len() - keep);
@@ -61,7 +57,8 @@ impl AudioQueue {
         let b = self.frames[1];
         let mut frame = [0, 1].map(|c| a[c] + (b[c] - a[c]) * self.phase as f32);
         if self.recovery > 0 {
-            frame = [0, 1].map(|c| self.previous[c] + (frame[c] - self.previous[c]) / self.recovery as f32);
+            frame = [0, 1]
+                .map(|c| self.previous[c] + (frame[c] - self.previous[c]) / self.recovery as f32);
             self.recovery -= 1;
         }
         self.previous = frame;

@@ -19,7 +19,6 @@ pub type Queue = Arc<Mutex<AudioQueue>>;
 pub type Capture = Arc<Mutex<CaptureQueue>>;
 pub type Faults = Arc<Mutex<Vec<String>>>;
 
-// Balance COM initialization on the calling thread, including existing STA hosts.
 pub struct Apartment(bool);
 impl Apartment {
     pub fn enter() -> windows::core::Result<Self> {
@@ -110,9 +109,6 @@ pub fn echo_reference(id: &str, faults: Faults) -> Result<(Stream, Capture), Str
         .map(|(stream, queue)| (stream, queue.expect("capture queue")))
 }
 
-// Playback and microphone devices have different buffering and hardware clocks.
-// Keep their original WASAPI capture timestamps for AEC instead of independently
-// stretching the two signals to fit FIFO targets, which destroys correlation.
 pub struct CaptureQueue {
     pub audio: AudioQueue,
     timeline: VecDeque<(Duration, Frame)>,
@@ -194,7 +190,6 @@ impl CaptureQueue {
         }
         let &(b, right) = self.timeline.get(1)?;
         let span = b.checked_sub(a)?.as_secs_f64();
-        // Missing packets must not be turned into a long invented waveform.
         if span <= 0. || span > 0.005 {
             return None;
         }

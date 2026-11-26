@@ -1,9 +1,13 @@
-use crate::{Command, Source};
-use crate::devices::{self, Faults, Queue, Capture};
+use crate::devices::{self, Capture, Faults, Queue};
 use crate::mixer::{AudioQueue, Levels, Mixer, FRAMES, RATE};
 use crate::speech::SpeechProcessor;
+use crate::{Command, Source};
 use serde_json::{json, Value};
-use std::{sync::{mpsc, Arc, Mutex}, time::{Duration, Instant}, thread};
+use std::{
+    sync::{mpsc, Arc, Mutex},
+    thread,
+    time::{Duration, Instant},
+};
 
 #[derive(Default)]
 struct Streams {
@@ -83,10 +87,15 @@ impl Streams {
         }
         let reference = value["echoReference"].as_str().unwrap_or("");
         if reference != self.reference_id || (self.reference.is_none() && !reference.is_empty()) {
-            self.reference = None; self.reference_queue = None; self.reference_id = reference.to_owned();
+            self.reference = None;
+            self.reference_queue = None;
+            self.reference_id = reference.to_owned();
             if !reference.is_empty() {
                 match devices::echo_reference(reference, faults) {
-                    Ok((stream, queue)) => { self.reference = Some(stream); self.reference_queue = Some(queue); }
+                    Ok((stream, queue)) => {
+                        self.reference = Some(stream);
+                        self.reference_queue = Some(queue);
+                    }
                     Err(error) => errors.push(format!("Echo cancellation unavailable: {error}")),
                 }
             }
@@ -100,10 +109,20 @@ impl Streams {
 }
 
 impl Streams {
-    fn aligned_capture(&self, cursor: &mut Option<Duration>, mic: &mut [[f32; 2]; FRAMES],
-        reference: &mut [[f32; 2]; FRAMES]) -> bool {
-        let (Some(mic_queue), Some(reference_queue)) = (&self.mic_queue, &self.reference_queue) else { return false; };
-        let (Ok(mut microphone), Ok(mut render)) = (mic_queue.lock(), reference_queue.lock()) else { return false; };
+    fn aligned_capture(
+        &self,
+        cursor: &mut Option<Duration>,
+        mic: &mut [[f32; 2]; FRAMES],
+        reference: &mut [[f32; 2]; FRAMES],
+    ) -> bool {
+        let (Some(mic_queue), Some(reference_queue)) = (&self.mic_queue, &self.reference_queue)
+        else {
+            return false;
+        };
+        let (Ok(mut microphone), Ok(mut render)) = (mic_queue.lock(), reference_queue.lock())
+        else {
+            return false;
+        };
         crate::devices::CaptureQueue::align(&mut microphone, &mut render, cursor, mic, reference)
     }
 }
@@ -115,7 +134,6 @@ pub(crate) fn run(
     faults: Faults,
     peaks: Arc<Mutex<[f32; 5]>>,
 ) {
-    // Windows sleep precision matters for the 10 ms producer cadence.
     use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
     struct Timer;
     impl Drop for Timer {
@@ -165,20 +183,36 @@ pub(crate) fn run(
         }
         let current = *levels.lock().unwrap_or_else(|e| e.into_inner());
         reference.fill([0.; 2]);
-        let echo_ready = current.mic_enabled && current.echo_cancellation && streams.reference.is_some()
+        let echo_ready = current.mic_enabled
+            && current.echo_cancellation
+            && streams.reference.is_some()
             && streams.aligned_capture(&mut capture_cursor, &mut mic, &mut reference);
-        if !echo_ready { capture_cursor = None; }
-        let input_peak = mic.iter().flatten().fold(0f32, |peak, value| peak.max(value.abs()));
-        let reference_peak = reference.iter().flatten().fold(0f32, |peak, value| peak.max(value.abs()));
+        if !echo_ready {
+            capture_cursor = None;
+        }
+        let input_peak = mic
+            .iter()
+            .flatten()
+            .fold(0f32, |peak, value| peak.max(value.abs()));
+        let reference_peak = reference
+            .iter()
+            .flatten()
+            .fold(0f32, |peak, value| peak.max(value.abs()));
         if current.mic_enabled {
-            if let Err(error) = speech.process(&mut mic, &reference, current.noise_cancellation,
-                echo_ready) {
-                if let Ok(mut faults) = faults.lock() { faults.push(format!("Voice processing: {error}")); }
+            if let Err(error) =
+                speech.process(&mut mic, &reference, current.noise_cancellation, echo_ready)
+            {
+                if let Ok(mut faults) = faults.lock() {
+                    faults.push(format!("Voice processing: {error}"));
+                }
             }
-        } else if mic_active { speech.reset(); }
+        } else if mic_active {
+            speech.reset();
+        }
         mic_active = current.mic_enabled;
         let peak = mixer.mix(&sound, &mic, current, &mut broadcast, &mut monitor);
-        *peaks.lock().unwrap_or_else(|e| e.into_inner()) = [peak[0], peak[1], peak[2], reference_peak, input_peak];
+        *peaks.lock().unwrap_or_else(|e| e.into_inner()) =
+            [peak[0], peak[1], peak[2], reference_peak, input_peak];
         for (queue, data) in [
             (&streams.broadcast_queue, &broadcast),
             (&streams.monitor_queue, &monitor),

@@ -4,3 +4,6 @@ obj/
 *.user
 *.suo
 router/target/
+
+artifacts/
+publish/

@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -6,7 +6,6 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -20,11 +19,10 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using FluentWindow = Wpf.Ui.Controls.FluentWindow;
 
-namespace SoundDeck;
+namespace SOUNDAXA;
 
 public partial class MainWindow : FluentWindow
 {
-    // ===== Core state =====
     private readonly LibraryAudio library = new();
     private readonly SmoothScroll scrolling = new();
     private readonly Stopwatch clock = Stopwatch.StartNew();
@@ -32,21 +30,19 @@ public partial class MainWindow : FluentWindow
     private readonly DispatcherTimer saveTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private List<SoundPad> visiblePads = new();
     private List<SoundPad> playingPads = new();
-    private bool ready, closed, importing, showingYouTube, showingMyinstants;
+    private bool ready, closed, importing, showingYouTube, showingMyinstants, allowClose;
     private float previousVolume = 1;
     private double lastFrame = -1;
 
-    // ===== Dialog =====
     private string dialogMode = "", dialogId = "";
     private IInputElement? previousFocus;
 
-    // ===== Routing =====
     private AudioDevice[] audioDevices = Array.Empty<AudioDevice>();
     private bool routingBusy, routingControls, broadcastConnected, listeningConnected, routingNeedsReconnect;
     private int meterTick;
+    private RoutingWindow? routingWindow;
     private const string CableDownload = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip";
 
-    // ===== Myinstants =====
     private bool loadingMyinstants, myinstantsSoundActive, moreInstants, resettingInstants;
     private CancellationTokenSource? myinstantsPlayback, myinstantsSearch;
     private readonly CancellationTokenSource instantsLifetime = new();
@@ -57,8 +53,8 @@ public partial class MainWindow : FluentWindow
     private readonly PlaybackCursor instantCursor = new();
     private double instantDuration;
 
-    // ===== YouTube WebView2 =====
     private bool webReady;
+    private bool webInitAttempted;
 
     public MainWindow()
     {
@@ -70,6 +66,13 @@ public partial class MainWindow : FluentWindow
         saveTimer.Tick += (_, _) => { saveTimer.Stop(); Save(); };
         library.PlaybackError += message => Dispatcher.BeginInvoke(new Action(() => ShowNotice(message)));
         AudioRouter.Failed += RouterFailed;
+        Closing += (_, e) =>
+        {
+            if (allowClose) return;
+            e.Cancel = true;
+            ShowInTaskbar = false;
+            Hide();
+        };
         Closed += (_, _) =>
         {
             closed = true; ready = false; timer.Stop(); saveTimer.Stop();
@@ -79,6 +82,7 @@ public partial class MainWindow : FluentWindow
             AudioRouter.Failed -= RouterFailed;
             AudioRouter.Shutdown();
             try { YouTubeWeb?.Dispose(); } catch { }
+            try { TrayIcon?.Dispose(); } catch { }
         };
     }
 
@@ -86,13 +90,17 @@ public partial class MainWindow : FluentWindow
     {
         System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
         {
-            CaptionHeight = 0, GlassFrameThickness = new Thickness(0), ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = false
+            CaptionHeight = 0,
+            GlassFrameThickness = new Thickness(0),
+            ResizeBorderThickness = new Thickness(6),
+            UseAeroCaptionButtons = false
         });
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
         if (ready) return;
+        ApplyMaximized16By9();
         try
         {
             library.Load(); ready = true;
@@ -106,13 +114,30 @@ public partial class MainWindow : FluentWindow
         }
         catch (Exception ex)
         {
-            OpenDialog("exit", "", "SoundDeck could not start", ex.Message, "");
+            OpenDialog("exit", "", "SOUNDAXA could not start", ex.Message, "");
             NameField.Visibility = DialogCancel.Visibility = Visibility.Collapsed;
             DialogSave.Content = "Exit"; DialogSave.Focus();
         }
     }
 
-    // ===== Library/UI =====
+    private void ApplyMaximized16By9()
+    {
+        var work = SystemParameters.WorkArea;
+        const double ratio = 16d / 9d;
+        var width = work.Width;
+        var height = width / ratio;
+        if (height > work.Height)
+        {
+            height = work.Height;
+            width = height * ratio;
+        }
+        Width = Math.Floor(width);
+        Height = Math.Floor(height);
+        Left = Math.Floor(work.Left + (work.Width - Width) / 2);
+        Top = Math.Floor(work.Top + (work.Height - Height) / 2);
+        WindowState = WindowState.Normal;
+    }
+
     private void RefreshLibrary()
     {
         if (!ready) return;
@@ -221,6 +246,31 @@ public partial class MainWindow : FluentWindow
         else MasterVolume.Value = previousVolume * 100;
     }
     private void StopAll_Click(object sender, RoutedEventArgs e) { myinstantsPlayback?.Cancel(); library.StopAll(); SamplePlayback(); }
+
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized && !allowClose)
+        {
+            ShowInTaskbar = false;
+            Hide();
+        }
+    }
+    private void ShowFromTray()
+    {
+        Show();
+        ShowInTaskbar = true;
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        Topmost = true; Topmost = false; Focus();
+    }
+    private void TrayOpen_Click(object sender, RoutedEventArgs e) => ShowFromTray();
+    private void TrayStopAll_Click(object sender, RoutedEventArgs e) { if (!ready) return; myinstantsPlayback?.Cancel(); library.StopAll(); SamplePlayback(); }
+    private void TrayExit_Click(object sender, RoutedEventArgs e)
+    {
+        allowClose = true;
+        try { TrayIcon?.Dispose(); } catch { }
+        Close();
+    }
     private void Dismiss_Click(object sender, RoutedEventArgs e) => Notice.Visibility = Visibility.Collapsed;
     private void ShowNotice(string message) { if (closed) return; NoticeText.Text = message; Notice.Visibility = Visibility.Visible; AnimatePage(Notice, 8); }
     private void Save() { if (!ready) return; try { library.Save(); } catch (Exception ex) { ShowNotice("Could not save: " + ex.Message); } }
@@ -252,7 +302,7 @@ public partial class MainWindow : FluentWindow
             for (var i = 0; i < files.Length; i++)
             {
                 if (closed) return;
-                SoundCount.Text = $"Importing {i + 1} of {files.Length}…";
+                SoundCount.Text = $"Importing {i + 1} of {files.Length}â€¦";
                 try { await library.Import(board, files[i]); }
                 catch (Exception ex) { errors.Add(Path.GetFileName(files[i]) + ": " + ex.Message); }
                 if (!closed) Save();
@@ -276,7 +326,6 @@ public partial class MainWindow : FluentWindow
         e.Handled = true;
     }
 
-    // ===== Tabs =====
     private async void Tab_Click(object sender, RoutedEventArgs e)
     {
         var previous = showingMyinstants ? MyinstantsPanel : showingYouTube ? YouTubePanel : SoundboardPanel;
@@ -294,7 +343,6 @@ public partial class MainWindow : FluentWindow
         if (showingYouTube) await EnsureWebView();
     }
 
-    // ===== Dialogs =====
     private void SoundSettings_Click(object sender, RoutedEventArgs e)
     {
         var clip = library.Sound((string)((Button)sender).Tag);
@@ -396,7 +444,6 @@ public partial class MainWindow : FluentWindow
             changingLoop = false;
         }
     }
-    // ===== Routing =====
     private async Task InitializeRouting()
     {
         library.State.Audio ??= new RoutingSettings();
@@ -423,8 +470,10 @@ public partial class MainWindow : FluentWindow
     private void SelectInitialDevices(RoutingSettings settings)
     {
         if (string.IsNullOrEmpty(settings.BroadcastDevice)) settings.BroadcastDevice = audioDevices.FirstOrDefault(d => !d.Input && d.IsCable)?.Id ?? "";
-        if (string.IsNullOrEmpty(settings.ListeningDevice)) settings.ListeningDevice = audioDevices.FirstOrDefault(d => !d.Input && !d.IsCable && d.IsDefault)?.Id ?? audioDevices.FirstOrDefault(d => !d.Input && !d.IsCable)?.Id ?? "";
-        if (string.IsNullOrEmpty(settings.MicrophoneDevice)) settings.MicrophoneDevice = audioDevices.FirstOrDefault(d => d.Input && !d.IsCable && d.IsDefault)?.Id ?? audioDevices.FirstOrDefault(d => d.Input && !d.IsCable)?.Id ?? "";
+        if (string.IsNullOrEmpty(settings.ListeningDevice) || !audioDevices.Any(d => !d.Input && !d.IsCable && d.Id == settings.ListeningDevice))
+            settings.ListeningDevice = audioDevices.FirstOrDefault(d => !d.Input && !d.IsCable && d.IsDefault)?.Id ?? audioDevices.FirstOrDefault(d => !d.Input && !d.IsCable)?.Id ?? settings.ListeningDevice;
+        if (string.IsNullOrEmpty(settings.MicrophoneDevice) || !audioDevices.Any(d => d.Input && !d.IsCable && d.Id == settings.MicrophoneDevice))
+            settings.MicrophoneDevice = audioDevices.FirstOrDefault(d => d.Input && !d.IsCable && d.IsDefault)?.Id ?? audioDevices.FirstOrDefault(d => d.Input && !d.IsCable)?.Id ?? "";
     }
     private void ShowCableWarning()
     {
@@ -457,7 +506,7 @@ public partial class MainWindow : FluentWindow
         HearMicToggle.IsChecked = settings.HearMicrophone;
         HearMicToggle.IsEnabled = settings.MicrophoneEnabled && !routingBusy;
         MicrophoneToggle.IsEnabled = HearSoundsToggle.IsEnabled = AudioSettingsButton.IsEnabled = !routingBusy;
-        RoutingStatus.Text = routingBusy ? "Connecting audio…" : broadcastConnected ? "VB-CABLE connected" : "Broadcast unavailable";
+        RoutingStatus.Text = routingBusy ? "Connecting audioâ€¦" : broadcastConnected ? "VB-CABLE connected" : "Broadcast unavailable";
         routingControls = false;
     }
     private async void RoutingToggle_Click(object sender, RoutedEventArgs e)
@@ -500,7 +549,7 @@ public partial class MainWindow : FluentWindow
         {
             var status = AudioRouter.Status();
             var peaks = (status["peaks"] as JArray)?.Select(p => (double)p).ToArray();
-            if (peaks?.Length == 3 && RoutingOverlay.Visibility == Visibility.Visible) MicrophoneMeter.Value = Math.Min(1, peaks[2]);
+            if (peaks?.Length == 3) routingWindow?.SetMeters(peaks[2]);
             foreach (var fault in status["faults"] as JArray ?? new JArray())
             {
                 var text = (string)fault!;
@@ -514,113 +563,115 @@ public partial class MainWindow : FluentWindow
         catch (Exception ex) { ShowNotice(ex.Message); }
     }
 
-    // Routing overlay (merged from RoutingWindow)
-    private async void AudioSettings_Click(object sender, RoutedEventArgs e)
+    private void AudioSettings_Click(object sender, RoutedEventArgs e)
     {
-        if (!ready || routingBusy) return;
-        var s = library.State.Audio;
-        MicrophoneVolumeSlider.Value = s.MicrophoneVolume * 100;
-        MicrophoneEnabledBox.IsChecked = s.MicrophoneEnabled;
-        HearSoundsBox.IsChecked = s.HearSounds;
-        HearMicrophoneBox.IsChecked = s.HearMicrophone;
-        NoiseCancellationBox.IsChecked = s.NoiseCancellation;
-        EchoCancellationBox.IsChecked = s.EchoCancellation;
-        RoutingErrorText.Text = "";
-        RoutingOverlay.Visibility = Visibility.Visible;
-        await RefreshDevices();
-    }
-    private void RoutingCancel_Click(object sender, RoutedEventArgs e) { RoutingOverlay.Visibility = Visibility.Collapsed; }
-    private async void RefreshDevices_Click(object sender, RoutedEventArgs e) => await RefreshDevices();
-    private async Task RefreshDevices()
-    {
-        RefreshDevicesButton.IsEnabled = ApplyRoutingButton.IsEnabled = false; RoutingErrorText.Text = "Finding audio devices…";
-        var broadcast = BroadcastDevices.SelectedValue as string ?? library.State.Audio.BroadcastDevice;
-        var listening = ListeningDevices.SelectedValue as string ?? library.State.Audio.ListeningDevice;
-        var mic = MicrophoneDevices.SelectedValue as string ?? library.State.Audio.MicrophoneDevice;
+        if (!ready || routingBusy || routingWindow != null) return;
         try
         {
-            audioDevices = await Task.Run(AudioRouter.Devices);
-            FillDeviceBox(BroadcastDevices, audioDevices.Where(d => !d.Input && d.IsCable), broadcast, "Broadcast disabled");
-            FillDeviceBox(ListeningDevices, audioDevices.Where(d => !d.Input && !d.IsCable), listening, "Listening disabled");
-            FillDeviceBox(MicrophoneDevices, audioDevices.Where(d => d.Input && !d.IsCable), mic, "No microphone");
-            RoutingErrorText.Text = "";
+            routingWindow = RoutingWindow.Create(this, library.State.Audio, () => audioDevices, async () =>
+            {
+                audioDevices = await Task.Run(AudioRouter.Devices);
+                return audioDevices;
+            });
+            routingWindow.ApplyRequested += async updated =>
+            {
+                library.State.Audio = updated;
+                AudioRouter.SetLevels(library.State.Volume, updated);
+                await ReconnectRouting(true);
+            };
+            routingWindow.Closed += (_, _) => routingWindow = null;
+            routingWindow.Show();
         }
-        catch (Exception ex) { RoutingErrorText.Text = ex.Message; }
-        finally { RefreshDevicesButton.IsEnabled = ApplyRoutingButton.IsEnabled = true; }
+        catch (Exception ex) { routingWindow = null; ShowNotice(ex.Message); }
     }
-    private static void FillDeviceBox(ComboBox box, IEnumerable<AudioDevice> devices, string selected, string none)
-    {
-        var list = new[] { new AudioDevice { Name = none } }.Concat(devices).ToList();
-        if (selected.Length > 0 && !list.Any(d => d.Id == selected)) list.Add(new AudioDevice { Id = selected, Name = "Disconnected device" });
-        box.ItemsSource = list; box.SelectedValue = selected;
-        if (box.SelectedIndex < 0) box.SelectedIndex = 0;
-    }
-    private async void ApplyRouting_Click(object sender, RoutedEventArgs e)
-    {
-        var settings = library.State.Audio;
-        settings.BroadcastDevice = BroadcastDevices.SelectedValue as string ?? "";
-        settings.ListeningDevice = ListeningDevices.SelectedValue as string ?? "";
-        settings.MicrophoneDevice = MicrophoneDevices.SelectedValue as string ?? "";
-        settings.MicrophoneVolume = (float)MicrophoneVolumeSlider.Value / 100;
-        settings.MicrophoneEnabled = MicrophoneEnabledBox.IsChecked == true;
-        settings.HearSounds = HearSoundsBox.IsChecked == true;
-        settings.HearMicrophone = HearMicrophoneBox.IsChecked == true;
-        settings.NoiseCancellation = NoiseCancellationBox.IsChecked == true;
-        settings.EchoCancellation = EchoCancellationBox.IsChecked == true;
-        if (settings.MicrophoneEnabled && settings.EchoCancellation && settings.ListeningDevice.Length == 0) { RoutingErrorText.Text = "Select a listening device for echo cancellation, or turn echo cancellation off."; return; }
-        if (settings.MicrophoneEnabled && settings.MicrophoneDevice.Length == 0) { RoutingErrorText.Text = "Select a microphone first."; return; }
-        ApplyRoutingButton.IsEnabled = RefreshDevicesButton.IsEnabled = false;
-        try
-        {
-            AudioRouter.SetLevels(library.State.Volume, settings);
-            await ReconnectRouting(true);
-            RoutingOverlay.Visibility = Visibility.Collapsed;
-        }
-        catch (Exception ex) { RoutingErrorText.Text = ex.Message; }
-        finally { ApplyRoutingButton.IsEnabled = RefreshDevicesButton.IsEnabled = true; }
-    }
-    private void MicrophoneVolume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (MicrophoneLabel != null) MicrophoneLabel.Text = $"{Math.Round(e.NewValue)}%";
-    }
-    // ===== YouTube (WebView2) =====
     private async Task EnsureWebView()
     {
         if (webReady || YouTubeWeb == null) return;
+        if (webInitAttempted && YouTubeWeb.CoreWebView2 == null) return;
+        webInitAttempted = true;
         try
         {
+            YouTubeWebStatus.Text = "Loading YouTube...";
             YouTubeWebStatus.Visibility = Visibility.Visible;
-            var userData = Path.Combine(LibraryAudio.DataDirectory, "WebView2");
-            Directory.CreateDirectory(userData);
-            var env = await CoreWebView2Environment.CreateAsync(null, userData);
-            await YouTubeWeb.EnsureCoreWebView2Async(env);
-            YouTubeWeb.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
-            YouTubeWeb.CoreWebView2.Settings.IsStatusBarEnabled = false;
-            YouTubeWeb.CoreWebView2.NavigationStarting += (_, args) => { YouTubeWebStatus.Text = "Loading..."; YouTubeWebStatus.Visibility = Visibility.Visible; };
+
+            string? version = null;
+            try { version = CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch { version = null; }
+            if (string.IsNullOrWhiteSpace(version))
+            {
+                ShowWebView2Missing("Microsoft Edge WebView2 Runtime is not installed, so YouTube cannot be played. Install WebView2 Runtime and restart SOUNDAXA.");
+                return;
+            }
+
+            if (YouTubeWeb.CoreWebView2 == null)
+            {
+                var userData = Path.Combine(LibraryAudio.DataDirectory, "WebView2");
+                Directory.CreateDirectory(userData);
+                var env = await CoreWebView2Environment.CreateAsync(null, userData);
+                await YouTubeWeb.EnsureCoreWebView2Async(env);
+            }
+
+            var core = YouTubeWeb.CoreWebView2;
+            if (core == null) throw new InvalidOperationException("WebView2 failed to initialize.");
+            core.Settings.AreDefaultContextMenusEnabled = true;
+            core.Settings.IsStatusBarEnabled = false;
+            core.NavigationStarting += (_, args) =>
+            {
+                if (YouTubeWebStatus != null) { YouTubeWebStatus.Text = "Loading..."; YouTubeWebStatus.Visibility = Visibility.Visible; }
+            };
+
             webReady = true;
+            if (WebView2InfoBar != null) WebView2InfoBar.IsOpen = false;
             YouTubeWebStatus.Visibility = Visibility.Collapsed;
-            if (YouTubeWeb.Source == null) YouTubeWeb.Source = new Uri("https://www.youtube.com");
+            if (YouTubeWeb.Source == null || YouTubeWeb.Source.ToString() == "about:blank") YouTubeWeb.Source = new Uri("https://www.youtube.com");
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            ShowWebView2Missing("Microsoft Edge WebView2 Runtime is not installed, so YouTube cannot be played. Install WebView2 Runtime and restart SOUNDAXA.");
         }
         catch (Exception ex)
         {
-            YouTubeWebStatus.Text = "WebView2 unavailable: " + ex.Message;
+            if (YouTubeWeb.CoreWebView2 != null)
+            {
+                webReady = true;
+                if (WebView2InfoBar != null) WebView2InfoBar.IsOpen = false;
+                YouTubeWebStatus.Visibility = Visibility.Collapsed;
+                if (YouTubeWeb.Source == null || YouTubeWeb.Source.ToString() == "about:blank") YouTubeWeb.Source = new Uri("https://www.youtube.com");
+                return;
+            }
+            var msg = ex.Message ?? "WebView2 initialization failed.";
+            var missing = msg.IndexOf("WebView2 Runtime", StringComparison.OrdinalIgnoreCase) >= 0
+                          || msg.IndexOf("runtime", StringComparison.OrdinalIgnoreCase) >= 0 && msg.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (missing)
+            {
+                ShowWebView2Missing("Microsoft Edge WebView2 Runtime is not installed, so YouTube cannot be played. Install WebView2 Runtime and restart SOUNDAXA.");
+                return;
+            }
+            YouTubeWebStatus.Text = "WebView2 unavailable: " + msg;
             YouTubeWebStatus.Visibility = Visibility.Visible;
-            ShowNotice("YouTube requires Microsoft Edge WebView2 Runtime. " + ex.Message);
         }
+    }
+
+    private void ShowWebView2Missing(string message)
+    {
+        webReady = false;
+        webInitAttempted = false;
+        if (WebView2InfoBar != null)
+        {
+            WebView2InfoBar.Message = message;
+            WebView2InfoBar.IsOpen = true;
+            WebView2InfoBar.IsClosable = false;
+        }
+        if (YouTubeWebStatus != null)
+        {
+            YouTubeWebStatus.Text = "WebView2 Runtime is required for YouTube.";
+            YouTubeWebStatus.Visibility = Visibility.Visible;
+        }
+        if (YouTubeWeb != null) YouTubeWeb.Visibility = Visibility.Collapsed;
     }
     private void YouTubeWeb_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         if (YouTubeWebStatus != null) YouTubeWebStatus.Visibility = e.IsSuccess ? Visibility.Collapsed : Visibility.Visible;
         if (!e.IsSuccess && YouTubeWebStatus != null) YouTubeWebStatus.Text = "Navigation failed.";
-        if (YouTubeWeb?.Source != null && YouTubeAddress != null) YouTubeAddress.Text = YouTubeWeb.Source.ToString();
-    }
-    private void YouTubeAddress_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter) return;
-        var text = YouTubeAddress.Text.Trim();
-        if (text.Length == 0) return;
-        NavigateYouTube(text);
-        e.Handled = true;
     }
     private void NavigateYouTube(string text)
     {
@@ -632,14 +683,14 @@ public partial class MainWindow : FluentWindow
     }
     private void YouTubeBack_Click(object sender, RoutedEventArgs e) { if (YouTubeWeb?.CoreWebView2?.CanGoBack == true) YouTubeWeb.CoreWebView2.GoBack(); }
     private void YouTubeHome_Click(object sender, RoutedEventArgs e) => NavigateYouTube("https://www.youtube.com");
-    private void YouTubeReload_Click(object sender, RoutedEventArgs e) { YouTubeWeb?.CoreWebView2?.Reload(); }
-    private void YouTubeExternal_Click(object sender, RoutedEventArgs e)
+    private void YouTubeReload_Click(object sender, RoutedEventArgs e)
     {
-        var url = YouTubeWeb?.Source?.ToString() ?? "https://www.youtube.com";
-        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception ex) { ShowNotice(ex.Message); }
+        if (YouTubeWeb?.CoreWebView2 != null) { YouTubeWeb.CoreWebView2.Reload(); return; }
+        webInitAttempted = false;
+        if (YouTubeWeb != null) YouTubeWeb.Visibility = Visibility.Visible;
+        _ = EnsureWebView();
     }
 
-    // ===== Myinstants =====
     private async Task LoadMyinstants() { if (!closed && instantSounds.Count == 0 && !loadingMyinstants) await FetchInstants(true); }
     private async Task FetchInstants(bool reset)
     {
@@ -654,8 +705,8 @@ public partial class MainWindow : FluentWindow
         var source = myinstantsSearch = CancellationTokenSource.CreateLinkedTokenSource(instantsLifetime.Token);
         loadingMyinstants = true; MyinstantsLoading.Visibility = Visibility.Visible;
         MyinstantsEmpty.Visibility = instantSounds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        MyinstantsEmptyTitle.Text = "Finding sounds…"; MyinstantsEmptyDetail.Visibility = Visibility.Collapsed;
-        MyinstantsStatus.Text = "Fetching sounds…";
+        MyinstantsEmptyTitle.Text = "Finding soundsâ€¦"; MyinstantsEmptyDetail.Visibility = Visibility.Collapsed;
+        MyinstantsStatus.Text = "Fetching soundsâ€¦";
         try
         {
             var section = MyinstantsSection.SelectedIndex; var query = instantQuery; var number = instantsPage; var token = source.Token;
@@ -677,8 +728,8 @@ public partial class MainWindow : FluentWindow
         {
             if (!closed && version == instantsVersion)
             {
-                MyinstantsStatus.Text = "Couldn’t load sounds";
-                MyinstantsEmptyTitle.Text = "Myinstants couldn’t load"; MyinstantsEmptyDetail.Text = ex.Message; MyinstantsEmptyDetail.Visibility = Visibility.Visible; moreInstants = false;
+                MyinstantsStatus.Text = "Couldnâ€™t load sounds";
+                MyinstantsEmptyTitle.Text = "Myinstants couldnâ€™t load"; MyinstantsEmptyDetail.Text = ex.Message; MyinstantsEmptyDetail.Visibility = Visibility.Visible; moreInstants = false;
             }
         }
         finally
@@ -704,14 +755,14 @@ public partial class MainWindow : FluentWindow
         { library.Stop("myinstants-preview"); myinstantsSoundUrl = ""; SamplePlayback(); return; }
         library.Stop("myinstants-preview"); myinstantsSoundUrl = sound.AudioUrl; myinstantsSoundTitle = sound.Name;
         var source = myinstantsPlayback = CancellationTokenSource.CreateLinkedTokenSource(instantsLifetime.Token);
-        MyinstantsStatus.Text = "Loading sound · " + sound.Name; SamplePlayback();
+        MyinstantsStatus.Text = "Loading sound Â· " + sound.Name; SamplePlayback();
         try
         {
             var token = source.Token;
             var path = await Task.Run(() => MyinstantsCatalog.Download(sound.AudioUrl, token));
             source.Token.ThrowIfCancellationRequested(); if (closed) return;
             library.Index.Recognize(sound.AudioUrl, path); RefreshSavedInstants();
-            instantCursor.Reset(); library.Preview(path); SamplePlayback(); MyinstantsStatus.Text = "Playing · " + sound.Name;
+            instantCursor.Reset(); library.Preview(path); SamplePlayback(); MyinstantsStatus.Text = "Playing Â· " + sound.Name;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!closed && ReferenceEquals(myinstantsPlayback, source)) ShowNotice("Could not play sound: " + ex.Message); }
@@ -728,7 +779,7 @@ public partial class MainWindow : FluentWindow
             if (closed) return;
             if (!library.Index.Recognize(sound.AudioUrl, path))
             { await library.Import(library.Offline, path, sound.Name, sound.AudioUrl); if (closed) return; library.Save(); RefreshLibrary(); }
-            RefreshSavedInstants(); MyinstantsStatus.Text = "Saved offline · " + sound.Name;
+            RefreshSavedInstants(); MyinstantsStatus.Text = "Saved offline Â· " + sound.Name;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!closed) ShowNotice("Could not save sound: " + ex.Message); }
@@ -738,7 +789,7 @@ public partial class MainWindow : FluentWindow
     private void UpdateMyinstantsPlayback(PlaybackPosition? playback)
     {
         var playing = playback != null;
-        if (playing != myinstantsSoundActive && !playing && myinstantsPlayback == null) MyinstantsStatus.Text = "Stopped · " + myinstantsSoundTitle;
+        if (playing != myinstantsSoundActive && !playing && myinstantsPlayback == null) MyinstantsStatus.Text = "Stopped Â· " + myinstantsSoundTitle;
         myinstantsSoundActive = playing;
         foreach (var sound in instantSounds) sound.IsPlaying = playing && sound.AudioUrl == myinstantsSoundUrl;
         if (playback == null) instantCursor.Reset();
@@ -754,15 +805,14 @@ public partial class MainWindow : FluentWindow
     private void DisposeMyinstants() { instantsLifetime.Cancel(); myinstantsSearch?.Cancel(); myinstantsPlayback?.Cancel(); }
 }
 
-// ===== Myinstants models/catalog (kept, used by UI) =====
 
 public sealed class InstantSound : INotifyPropertyChanged
 {
     public string Name { get; set; } = "";
     public string AudioUrl { get; set; } = "";
-    public Brush Accent { get; set; } = Brushes.MediumAquamarine;
+    public Brush Accent { get; set; } = new SolidColorBrush(Color.FromRgb(230, 237, 245));
     public Brush ActiveBrush { get; } = PlayingBrush();
-    private static Brush PlayingBrush() { var brush = new SolidColorBrush(Color.FromRgb(31, 48, 42)); brush.Freeze(); return brush; }
+    private static Brush PlayingBrush() { var brush = new SolidColorBrush(Color.FromRgb(42, 49, 60)); brush.Freeze(); return brush; }
     private bool saved, saving, playing;
     private double progress;
     public bool IsSaved { get => saved; set { saved = value; Changed(nameof(IsSaved)); Changed(nameof(CanAdd)); Changed(nameof(AddGlyph)); Changed(nameof(AddHint)); } }
@@ -771,7 +821,7 @@ public sealed class InstantSound : INotifyPropertyChanged
     public double Progress { get => progress; set { if (Math.Abs(progress - value) < .00001) return; progress = value; Changed(nameof(Progress)); } }
     public string PlayGlyph => playing ? "\uE71A" : "\uE768";
     public string AddGlyph => saving ? "\uE895" : saved ? "\uE73E" : "\uE710";
-    public string AddHint => saving ? "Downloading…" : saved ? "Saved in offline library" : "Download to offline library";
+    public string AddHint => saving ? "Downloadingâ€¦" : saved ? "Saved in offline library" : "Download to offline library";
     public bool CanAdd => !saved && !saving;
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Changed(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -786,7 +836,7 @@ internal static class MyinstantsCatalog
     {
         var route = query.Length > 0 ? "en/search/?name=" + Uri.EscapeDataString(query) + "&" : section == 1 ? "en/hall-of-fame/?" : section == 2 ? "en/just-added/?" : "en/index/pk/?";
         using var request = new HttpRequestMessage(HttpMethod.Get, Home + route + "page=" + page);
-        request.Headers.UserAgent.ParseAdd("SoundDeck/1.0");
+        request.Headers.UserAgent.ParseAdd("SOUNDAXA/1.0");
         using var response = await http.SendAsync(request, token);
         if (page > 1 && response.StatusCode == HttpStatusCode.NotFound) return Array.Empty<InstantSound>();
         response.EnsureSuccessStatusCode(); token.ThrowIfCancellationRequested();
@@ -848,3 +898,165 @@ internal static class MyinstantsCatalog
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 }
+public sealed class RoutingWindow : FluentWindow
+{
+    private readonly RoutingSettings settings;
+    private readonly Func<AudioDevice[]> getDevices;
+    private readonly Func<Task<AudioDevice[]>> refreshDevices;
+    private ComboBox broadcast = null!, listening = null!, microphone = null!;
+    private Slider micVolume = null!;
+    private TextBlock micLabel = null!, error = null!;
+    private ProgressBar meter = null!;
+    private CheckBox micEnabled = null!, hearSounds = null!, hearMic = null!, noise = null!, echo = null!;
+    private Button refresh = null!, apply = null!;
+    public event Func<RoutingSettings, Task>? ApplyRequested;
+
+    public static RoutingWindow Create(Window owner, RoutingSettings original, Func<AudioDevice[]> getDevices, Func<Task<AudioDevice[]>> refreshDevices)
+    {
+        var w = new RoutingWindow(original, getDevices, refreshDevices) { Owner = owner };
+        w.Build();
+        return w;
+    }
+
+    private RoutingWindow(RoutingSettings original, Func<AudioDevice[]> getDevices, Func<Task<AudioDevice[]>> refreshDevices)
+    {
+        this.getDevices = getDevices;
+        this.refreshDevices = refreshDevices;
+        settings = JsonConvert.DeserializeObject<RoutingSettings>(JsonConvert.SerializeObject(original))!;
+        Title = "Audio settings"; Width = 560; Height = 720; MinWidth = 480; MinHeight = 520;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
+        ExtendsContentIntoTitleBar = true; WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.None;
+        Background = (Brush)Application.Current.Resources["CanvasBrush"]; Foreground = Brushes.White;
+        FontFamily = (FontFamily)Application.Current.Resources["BodyFont"]; FontSize = 14;
+        UseLayoutRounding = true; SnapsToDevicePixels = true;
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        RenderOptions.SetClearTypeHint(this, ClearTypeHint.Enabled);
+        Loaded += async (_, _) => await LoadDevices(false);
+    }
+
+    private void Build()
+    {
+        System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 0, GlassFrameThickness = new Thickness(0), ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = false });
+        var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(32) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var title = new Wpf.Ui.Controls.TitleBar { Title = "Audio settings", ShowMinimize = false, ShowMaximize = false, ForceShutdown = false, Background = (Brush)Application.Current.Resources["CanvasBrush"], Foreground = (Brush)new BrushConverter().ConvertFromString("#A5AFBD")!, ButtonsForeground = (Brush)new BrushConverter().ConvertFromString("#DCE4EF")! };
+        Grid.SetRow(title, 0); root.Children.Add(title);
+
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        Grid.SetRow(scroll, 1);
+        var body = new StackPanel { Margin = new Thickness(24, 18, 24, 20) };
+        body.Children.Add(new TextBlock { Text = "Audio routing", FontFamily = (FontFamily)Application.Current.Resources["DisplayFont"], FontSize = 24, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 22) });
+        body.Children.Add(Label("Broadcast device")); broadcast = Combo(); body.Children.Add(broadcast);
+        body.Children.Add(Label("Listening device", 18)); listening = Combo(); body.Children.Add(listening);
+        body.Children.Add(Label("Microphone", 18)); microphone = Combo(); body.Children.Add(microphone);
+
+        var micRow = new Grid { Margin = new Thickness(0, 20, 0, 0) }; micRow.ColumnDefinitions.Add(new ColumnDefinition()); micRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        micRow.Children.Add(Label("Microphone level", 0)); micLabel = new TextBlock { Text = $"{Math.Round(settings.MicrophoneVolume * 100)}%" }; Grid.SetColumn(micLabel, 1); micRow.Children.Add(micLabel); body.Children.Add(micRow);
+        micVolume = new Slider { Minimum = 0, Maximum = 200, Value = settings.MicrophoneVolume * 100, SmallChange = 1, LargeChange = 10, Margin = new Thickness(0, 8, 0, 0), Style = MakeSliderStyle() };
+        micVolume.ValueChanged += (_, e) => micLabel.Text = $"{Math.Round(e.NewValue)}%"; body.Children.Add(micVolume);
+        meter = new ProgressBar { Minimum = 0, Maximum = 1, Height = 3, Margin = new Thickness(0, 8, 0, 12), Foreground = (Brush)new BrushConverter().ConvertFromString("#BFC9D6")!, Background = (Brush)new BrushConverter().ConvertFromString("#2B303A")! }; body.Children.Add(meter);
+
+        var cbStyle = EnabledCheckBoxStyle();
+        micEnabled = Cb("Enable microphone", settings.MicrophoneEnabled, cbStyle); micEnabled.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(micEnabled);
+        var g1 = TwoCol(); hearSounds = Cb("Hear soundboards", settings.HearSounds, cbStyle); hearMic = Cb("Hear microphone", settings.HearMicrophone, cbStyle); Grid.SetColumn(hearMic, 1); g1.Children.Add(hearSounds); g1.Children.Add(hearMic); g1.Margin = new Thickness(0, 14, 0, 0); body.Children.Add(g1);
+        body.Children.Add(new TextBlock { Text = "Microphone processing", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 22, 0, 0) });
+        var g2 = TwoCol(); noise = Cb("Noise cancellation", settings.NoiseCancellation, cbStyle); echo = Cb("Echo cancellation", settings.EchoCancellation, cbStyle); Grid.SetColumn(echo, 1); g2.Children.Add(noise); g2.Children.Add(echo); g2.Margin = new Thickness(0, 14, 0, 0); body.Children.Add(g2);
+        error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)new BrushConverter().ConvertFromString("#F1BC9C")!, Margin = new Thickness(0, 16, 0, 0) }; body.Children.Add(error);
+        scroll.Content = body; root.Children.Add(scroll);
+
+        var footer = new Border { Background = (Brush)new BrushConverter().ConvertFromString("#15181D")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2B303A")!, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 14, 24, 14) };
+        Grid.SetRow(footer, 2);
+        var f = new Grid(); f.ColumnDefinitions.Add(new ColumnDefinition()); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        refresh = Btn("Refresh devices"); refresh.HorizontalAlignment = HorizontalAlignment.Left; refresh.Click += async (_, _) => await LoadDevices(true); f.Children.Add(refresh);
+        var cancel = Btn("Cancel"); cancel.Margin = new Thickness(12, 0, 8, 0); cancel.Click += (_, _) => Close(); Grid.SetColumn(cancel, 1); f.Children.Add(cancel);
+        apply = Btn("Apply"); apply.Background = (Brush)new BrushConverter().ConvertFromString("#E6EDF5")!; apply.Foreground = (Brush)new BrushConverter().ConvertFromString("#101216")!; apply.Click += Apply_Click; Grid.SetColumn(apply, 2); f.Children.Add(apply);
+        footer.Child = f; root.Children.Add(footer);
+        Content = root;
+    }
+
+    private static TextBlock Label(string text, double top = 0) => new() { Text = text, Foreground = (Brush)new BrushConverter().ConvertFromString("#919AA9")!, FontSize = 12, Margin = new Thickness(0, top, 0, 7) };
+    private static ComboBox Combo() => new() { DisplayMemberPath = "Name", SelectedValuePath = "Id", MinHeight = 36 };
+    private static CheckBox Cb(string text, bool isChecked, Style? style = null)
+    {
+        var cb = new CheckBox { Content = text, IsChecked = isChecked, Foreground = (Brush)new BrushConverter().ConvertFromString("#DCE4EF")! };
+        if (style != null) cb.Style = style;
+        return cb;
+    }
+
+    private static Style EnabledCheckBoxStyle()
+    {
+        var style = new Style(typeof(CheckBox));
+        style.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#DCE4EF")!));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 0, 0, 0)));
+        var trigger = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
+        trigger.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#DDF7E8")!));
+        trigger.Setters.Add(new Setter(Control.BackgroundProperty, (Brush)new BrushConverter().ConvertFromString("#1E3328")!));
+        trigger.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
+        style.Triggers.Add(trigger);
+        return style;
+    }
+    private static Grid TwoCol() { var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); return g; }
+    private static Button Btn(string text) => new() { Content = text, Padding = new Thickness(14, 9, 14, 9), Background = (Brush)new BrushConverter().ConvertFromString("#21252D")!, Foreground = (Brush)new BrushConverter().ConvertFromString("#E8EDF5")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2B303A")!, BorderThickness = new Thickness(1) };
+
+    private static Style MakeSliderStyle()
+    {
+        if (Application.Current.Resources["VolumeSlider"] is Style s) return s;
+        return new Style(typeof(Slider));
+    }
+
+    private async Task LoadDevices(bool forceRefresh)
+    {
+        refresh.IsEnabled = apply.IsEnabled = false; error.Text = "Finding audio devicesâ€¦";
+        var b = broadcast.SelectedValue as string ?? settings.BroadcastDevice;
+        var l = listening.SelectedValue as string ?? settings.ListeningDevice;
+        var m = microphone.SelectedValue as string ?? settings.MicrophoneDevice;
+        try
+        {
+            var devices = forceRefresh ? await refreshDevices() : await Task.Run(getDevices);
+            Fill(broadcast, devices.Where(d => !d.Input && d.IsCable), b, "Broadcast disabled");
+            Fill(listening, devices.Where(d => !d.Input && !d.IsCable), l, "Listening disabled");
+            Fill(microphone, devices.Where(d => d.Input && !d.IsCable), m, "No microphone");
+            error.Text = "";
+        }
+        catch (Exception ex) { error.Text = ex.Message; }
+        finally { refresh.IsEnabled = apply.IsEnabled = true; }
+    }
+
+    private static void Fill(ComboBox box, IEnumerable<AudioDevice> devices, string selected, string none)
+    {
+        var available = devices.ToList();
+        var list = new[] { new AudioDevice { Name = none } }.Concat(available).ToList();
+        if (selected.Length > 0 && !list.Any(d => d.Id == selected)) list.Add(new AudioDevice { Id = selected, Name = "Disconnected device (" + selected + ")" });
+        box.ItemsSource = list; box.SelectedValue = selected;
+        if (box.SelectedIndex < 0)
+        {
+            var fallback = available.FirstOrDefault(d => d.IsDefault) ?? available.FirstOrDefault();
+            box.SelectedValue = fallback?.Id ?? "";
+            if (box.SelectedIndex < 0) box.SelectedIndex = 0;
+        }
+    }
+
+    private async void Apply_Click(object sender, RoutedEventArgs e)
+    {
+        settings.BroadcastDevice = broadcast.SelectedValue as string ?? "";
+        settings.ListeningDevice = listening.SelectedValue as string ?? "";
+        settings.MicrophoneDevice = microphone.SelectedValue as string ?? "";
+        settings.MicrophoneVolume = (float)micVolume.Value / 100;
+        settings.MicrophoneEnabled = micEnabled.IsChecked == true;
+        settings.HearSounds = hearSounds.IsChecked == true;
+        settings.HearMicrophone = hearMic.IsChecked == true;
+        settings.NoiseCancellation = noise.IsChecked == true;
+        settings.EchoCancellation = echo.IsChecked == true;
+        if (settings.MicrophoneEnabled && settings.EchoCancellation && settings.ListeningDevice.Length == 0) { error.Text = "Select a listening device for echo cancellation, or turn echo cancellation off."; return; }
+        if (settings.MicrophoneEnabled && settings.MicrophoneDevice.Length == 0) { error.Text = "Select a microphone first."; return; }
+        apply.IsEnabled = refresh.IsEnabled = false;
+        try { if (ApplyRequested != null) await ApplyRequested(settings); Close(); }
+        catch (Exception ex) { error.Text = ex.Message; apply.IsEnabled = refresh.IsEnabled = true; }
+    }
+
+    public void SetMeters(double microphone) => meter.Value = Math.Min(1, microphone);
+}
+

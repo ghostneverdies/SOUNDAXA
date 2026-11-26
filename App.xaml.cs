@@ -1,14 +1,14 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 
-namespace SoundDeck;
+namespace SOUNDAXA;
 
 public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs args)
     {
         base.OnStartup(args);
-        Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID("SoundDeck.Desktop"));
+        Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID("GHO5T.SOUNDAXA"));
         MainWindow = new MainWindow();
         MainWindow.Show();
     }

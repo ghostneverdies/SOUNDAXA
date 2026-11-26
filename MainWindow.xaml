@@ -1,195 +1,322 @@
-<ui:FluentWindow xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
-        x:Class="SoundDeck.MainWindow"
-        Title="SoundDeck"
-        Width="1160" Height="760" MinWidth="680" MinHeight="480"
-        Icon="pack://application:,,,/SoundDeck;component/Assets/SoundDeck.ico"
-        Background="{StaticResource CanvasBrush}" Foreground="#EDF1F7"
-        FontFamily="{StaticResource BodyFont}" FontSize="14"
-        UseLayoutRounding="True" SnapsToDevicePixels="True"
-        ExtendsContentIntoTitleBar="True" WindowBackdropType="None"
-        WindowStartupLocation="CenterScreen" Loaded="Window_Loaded"
-        AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver">
+﻿<ui:FluentWindow
+    x:Class="SOUNDAXA.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:tray="http://schemas.lepo.co/wpfui/2022/xaml/tray"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+    Title="SOUNDAXA"
+    Width="1280"
+    Height="720"
+    MinWidth="960"
+    MinHeight="540"
+    AllowDrop="True"
+    Background="{DynamicResource CanvasBrush}"
+    DragOver="Window_DragOver"
+    Drop="Window_Drop"
+    ExtendsContentIntoTitleBar="True"
+    FontFamily="{DynamicResource BodyFont}"
+    FontSize="14"
+    Foreground="#EDF1F7"
+    Icon="pack://application:,,,/SOUNDAXA;component/Assets/SOUNDAXA.ico"
+    Loaded="Window_Loaded"
+    RenderOptions.BitmapScalingMode="HighQuality"
+    RenderOptions.ClearTypeHint="Enabled"
+    SnapsToDevicePixels="True"
+    StateChanged="Window_StateChanged"
+    TextOptions.TextFormattingMode="Display"
+    TextOptions.TextRenderingMode="ClearType"
+    UseLayoutRounding="True"
+    WindowBackdropType="None"
+    WindowStartupLocation="Manual">
     <ui:FluentWindow.Resources>
         <ResourceDictionary>
-            <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI</FontFamily>
-            <FontFamily x:Key="CaptionFont">Segoe UI Variable Small, Segoe UI</FontFamily>
-            <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
-            <SolidColorBrush x:Key="CanvasBrush" Color="#101216"/>
-            <SolidColorBrush x:Key="SurfaceBrush" Color="#191C22"/>
-            <SolidColorBrush x:Key="LineBrush" Color="#2B303A"/>
-            <SolidColorBrush x:Key="MutedBrush" Color="#919AA9"/>
-            <SolidColorBrush x:Key="AccentBrush" Color="#88E5C0"/>
-            <Style TargetType="TextBlock">
-                <Setter Property="FontFamily" Value="{StaticResource BodyFont}"/>
-                <Setter Property="FontWeight" Value="Normal"/>
-            </Style>
+            <SolidColorBrush x:Key="AccentSoftBrush" Color="#2A313C" />
             <Style x:Key="Label" TargetType="TextBlock">
-                <Setter Property="FontFamily" Value="{StaticResource CaptionFont}"/>
-                <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="FontFamily" Value="{StaticResource CaptionFont}" />
+                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                <Setter Property="FontSize" Value="12" />
             </Style>
             <Style x:Key="Glyph" TargetType="TextBlock">
-                <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
-                <Setter Property="FontSize" Value="16"/>
-                <Setter Property="VerticalAlignment" Value="Center"/>
-                <Setter Property="HorizontalAlignment" Value="Center"/>
+                <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
             </Style>
             <Style x:Key="ActionButton" TargetType="Button">
-                <Setter Property="Background" Value="#21252D"/>
-                <Setter Property="Foreground" Value="#E8EDF5"/>
-                <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
-                <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="Padding" Value="14,9"/>
-                <Setter Property="FontSize" Value="13"/>
-                <Setter Property="Cursor" Value="Hand"/>
-                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="Background" Value="#21252D" />
+                <Setter Property="Foreground" Value="#E8EDF5" />
+                <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="14,9" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="Shell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" RenderTransformOrigin="0.5,0.5">
-                                <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
-                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border
+                                x:Name="Shell"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform>
+                                    <ScaleTransform />
+                                </Border.RenderTransform>
+                                <ContentPresenter
+                                    Margin="{TemplateBinding Padding}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Opacity" Value=".84"/></Trigger>
-                                <Trigger Property="IsPressed" Value="True">
-                                    <Setter TargetName="Shell" Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX="0.96" ScaleY="0.96"/></Setter.Value></Setter>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Shell" Property="Opacity" Value=".84" />
                                 </Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}"/></Trigger>
-                                <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shell" Property="Opacity" Value="0.32"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Shell" Property="RenderTransform">
+                                        <Setter.Value>
+                                            <ScaleTransform ScaleX="0.96" ScaleY="0.96" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Shell" Property="Opacity" Value="0.32" />
+                                    <Setter Property="Cursor" Value="Arrow" />
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
-            <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
-                <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
-                <Setter Property="Foreground" Value="#11271F"/>
-                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+            <Style
+                x:Key="PrimaryButton"
+                BasedOn="{StaticResource ActionButton}"
+                TargetType="Button">
+                <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                <Setter Property="Foreground" Value="#101216" />
+                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
             </Style>
-            <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
-                <Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/><Setter Property="Padding" Value="0"/>
-                <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+            <Style
+                x:Key="IconButton"
+                BasedOn="{StaticResource ActionButton}"
+                TargetType="Button">
+                <Setter Property="Width" Value="34" />
+                <Setter Property="Height" Value="34" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="Shell" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border
+                                x:Name="Shell"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="7">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Background" Value="#303742"/></Trigger>
-                                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Shell" Property="Background" Value="#3B4654"/></Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}"/></Trigger>
-                                <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shell" Property="Opacity" Value="0.3"/></Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="#303742" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="#3B4654" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Shell" Property="Opacity" Value="0.3" />
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
             <Style x:Key="BoardChip" TargetType="ToggleButton">
-                <Setter Property="Foreground" Value="#AEB8C7"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,8,0"/>
+                <Setter Property="Foreground" Value="#AEB8C7" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Margin" Value="0,0,8,0" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ToggleButton">
-                            <Border x:Name="Shell" CornerRadius="8" Background="#191C22" BorderBrush="#2B303A" BorderThickness="1" Padding="13,9">
-                                <ContentPresenter VerticalAlignment="Center"/>
+                            <Border
+                                x:Name="Shell"
+                                Padding="13,9"
+                                Background="#191C22"
+                                BorderBrush="#2B303A"
+                                BorderThickness="1"
+                                CornerRadius="8">
+                                <ContentPresenter VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Background" Value="#272C35"/></Trigger>
-                                <Trigger Property="IsChecked" Value="True"><Setter TargetName="Shell" Property="Background" Value="#21362F"/><Setter TargetName="Shell" Property="BorderBrush" Value="#4D7968"/><Setter Property="Foreground" Value="#AAF1D6"/></Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="#88E5C0"/></Trigger>
-                                <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shell" Property="Opacity" Value="0.35"/></Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="#272C35" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="#1E3328" />
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#4F8B67" />
+                                    <Setter Property="Foreground" Value="#DDF7E8" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#4F8B67" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Shell" Property="Opacity" Value="0.35" />
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
-            <Style x:Key="PadButton" TargetType="Button" BasedOn="{StaticResource ActionButton}">
-                <Setter Property="Padding" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Style
+                x:Key="PadButton"
+                BasedOn="{StaticResource ActionButton}"
+                TargetType="Button">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="VerticalContentAlignment" Value="Stretch" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="Shell" Background="#191C22" BorderBrush="#2B303A" BorderThickness="1" CornerRadius="12">
-                                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                            <Border
+                                x:Name="Shell"
+                                Background="#191C22"
+                                BorderBrush="#2B303A"
+                                BorderThickness="1"
+                                CornerRadius="12">
+                                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                             </Border>
                             <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Background" Value="#232830"/><Setter TargetName="Shell" Property="BorderBrush" Value="#45505F"/></Trigger>
-                                <DataTrigger Binding="{Binding IsCompact}" Value="True"><Setter TargetName="Shell" Property="CornerRadius" Value="8"/></DataTrigger>
-                                <DataTrigger Binding="{Binding IsPlaying}" Value="True"><Setter TargetName="Shell" Property="Background" Value="{Binding ActiveBrush}"/><Setter TargetName="Shell" Property="BorderBrush" Value="{Binding Accent}"/></DataTrigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}"/></Trigger>
-                                <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shell" Property="Opacity" Value="0.4"/></Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="#232830" />
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#45505F" />
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsCompact}" Value="True">
+                                    <Setter TargetName="Shell" Property="CornerRadius" Value="8" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="{Binding ActiveBrush}" />
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="{Binding Accent}" />
+                                </DataTrigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Shell" Property="Opacity" Value="0.4" />
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
             <Style x:Key="SlimProgress" TargetType="ProgressBar">
-                <Setter Property="Height" Value="3"/><Setter Property="Maximum" Value="1"/><Setter Property="Background" Value="#303640"/><Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                <Setter Property="Height" Value="3" />
+                <Setter Property="Maximum" Value="1" />
+                <Setter Property="Background" Value="#303640" />
+                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ProgressBar">
-                            <Grid x:Name="ProgressTrack" Tag="{TemplateBinding Value}" ClipToBounds="True" Background="{TemplateBinding Background}">
-                                <Border Background="{TemplateBinding Foreground}" CornerRadius="2" RenderTransformOrigin="0,0.5">
-                                    <Border.RenderTransform><ScaleTransform ScaleX="{Binding Tag, ElementName=ProgressTrack}"/></Border.RenderTransform>
+                            <Grid
+                                x:Name="ProgressTrack"
+                                Background="{TemplateBinding Background}"
+                                ClipToBounds="True"
+                                Tag="{TemplateBinding Value}">
+                                <Border
+                                    Background="{TemplateBinding Foreground}"
+                                    CornerRadius="2"
+                                    RenderTransformOrigin="0,0.5">
+                                    <Border.RenderTransform>
+                                        <ScaleTransform ScaleX="{Binding Tag, ElementName=ProgressTrack}" />
+                                    </Border.RenderTransform>
                                 </Border>
                             </Grid>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
-            <Style x:Key="VolumeSlider" TargetType="Slider">
-                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/><Setter Property="Height" Value="28"/><Setter Property="VerticalAlignment" Value="Center"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="Slider">
-                            <Grid>
-                                <Border Height="4" Background="#353B45" VerticalAlignment="Center" CornerRadius="2" Margin="7,0"/>
-                                <Track x:Name="PART_Track" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value}">
-                                    <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Height="4" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}" VerticalAlignment="Center" CornerRadius="2"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
-                                    <Track.Thumb><Thumb Width="14" Height="20" Cursor="Hand"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="Knob" Width="13" Height="13" Background="#EDFFF7" CornerRadius="7" BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}" BorderThickness="2"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-                                    <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
-                                </Track>
-                            </Grid>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
             <Style x:Key="NavigationTab" TargetType="ToggleButton">
-                <Setter Property="Foreground" Value="#A1ADBD"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="16,8"/><Setter Property="Margin" Value="2,0"/>
+                <Setter Property="Foreground" Value="#A1ADBD" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Padding" Value="16,8" />
+                <Setter Property="Margin" Value="2,0" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ToggleButton">
-                            <Border x:Name="Shell" CornerRadius="7" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="{TemplateBinding Padding}">
-                                <ContentPresenter VerticalAlignment="Center"/>
+                            <Border
+                                x:Name="Shell"
+                                Padding="{TemplateBinding Padding}"
+                                Background="Transparent"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="7">
+                                <ContentPresenter VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="Background" Value="#252C35"/></Trigger>
-                                <Trigger Property="IsChecked" Value="True"><Setter TargetName="Shell" Property="Background" Value="#303A46"/><Setter Property="Foreground" Value="#EEFFF7"/></Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}"/></Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="#252C35" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="#303A46" />
+                                    <Setter Property="Foreground" Value="#EEFFF7" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
             <Style x:Key="TextInput" TargetType="ui:TextBox">
-                <Setter Property="Foreground" Value="#EDF2FA"/><Setter Property="Background" Value="#191E25"/><Setter Property="BorderBrush" Value="#303945"/><Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="CaretBrush" Value="#BDF8DE"/><Setter Property="SelectionBrush" Value="#447A67"/><Setter Property="Padding" Value="12,0"/><Setter Property="Height" Value="36"/><Setter Property="FontSize" Value="12"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="Foreground" Value="#EDF2FA" />
+                <Setter Property="Background" Value="#191E25" />
+                <Setter Property="BorderBrush" Value="#303945" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CaretBrush" Value="#E6EDF5" />
+                <Setter Property="SelectionBrush" Value="#4A5565" />
+                <Setter Property="Padding" Value="12,0" />
+                <Setter Property="Height" Value="36" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ui:TextBox">
-                            <Border x:Name="Shell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9">
+                            <Border
+                                x:Name="Shell"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9">
                                 <Grid>
-                                    <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="Hint" Margin="12,0" Text="{TemplateBinding PlaceholderText}" Foreground="#8995A5" IsHitTestVisible="False" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                    <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
+                                    <TextBlock
+                                        x:Name="Hint"
+                                        Margin="12,0"
+                                        VerticalAlignment="Center"
+                                        Foreground="#8995A5"
+                                        IsHitTestVisible="False"
+                                        Text="{TemplateBinding PlaceholderText}"
+                                        Visibility="Collapsed" />
                                 </Grid>
                             </Border>
                             <ControlTemplate.Triggers>
-                                <Trigger Property="Text" Value=""><Setter TargetName="Hint" Property="Visibility" Value="Visible"/></Trigger>
-                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="#526172"/></Trigger>
-                                <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}"/></Trigger>
+                                <Trigger Property="Text" Value="">
+                                    <Setter TargetName="Hint" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#526172" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -200,9 +327,24 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="ScrollViewer">
                             <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding CanContentScroll}"/>
-                                <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Orientation="Vertical" Width="6" Margin="6,0,0,0" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}" Value="{TemplateBinding VerticalOffset}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ScrollContentPresenter
+                                    x:Name="PART_ScrollContentPresenter"
+                                    Margin="{TemplateBinding Padding}"
+                                    CanContentScroll="{TemplateBinding CanContentScroll}" />
+                                <ScrollBar
+                                    x:Name="PART_VerticalScrollBar"
+                                    Grid.Column="1"
+                                    Width="6"
+                                    Margin="6,0,0,0"
+                                    Maximum="{TemplateBinding ScrollableHeight}"
+                                    Orientation="Vertical"
+                                    ViewportSize="{TemplateBinding ViewportHeight}"
+                                    Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
+                                    Value="{TemplateBinding VerticalOffset}" />
                             </Grid>
                         </ControlTemplate>
                     </Setter.Value>
@@ -211,21 +353,79 @@
 
             <DataTemplate x:Key="CompactSoundRow">
                 <Grid Height="48" Margin="0,0,0,6">
-                    <Button Style="{StaticResource PadButton}" Click="Pad_Click" Tag="{Binding Id}" AutomationProperties.Name="{Binding ActionLabel}">
+                    <Button
+                        AutomationProperties.Name="{Binding ActionLabel}"
+                        Click="Pad_Click"
+                        Style="{StaticResource PadButton}"
+                        Tag="{Binding Id}">
                         <Grid Margin="12,6,12,6">
-                            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid Margin="0,0,36,0">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Border Background="{Binding ActiveBrush}" CornerRadius="6" Width="24" Height="24" VerticalAlignment="Center"><TextBlock Text="{Binding PlayGlyph}" Style="{StaticResource Glyph}" Foreground="{Binding Accent}" FontSize="10"/></Border>
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0,8,0"/>
-                                <TextBlock Grid.Column="2" Text="{Binding LoopGlyph}" Style="{StaticResource Glyph}" FontSize="11" Foreground="{Binding Accent}" Margin="0,0,8,0"/>
-                                <TextBlock Grid.Column="3" Text="{Binding DurationText}" Style="{StaticResource Label}" FontSize="12" VerticalAlignment="Center" FontFamily="{StaticResource CaptionFont}"/>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border
+                                    Width="24"
+                                    Height="24"
+                                    VerticalAlignment="Center"
+                                    Background="{Binding ActiveBrush}"
+                                    CornerRadius="6">
+                                    <TextBlock
+                                        FontSize="10"
+                                        Foreground="{Binding Accent}"
+                                        Style="{StaticResource Glyph}"
+                                        Text="{Binding PlayGlyph}" />
+                                </Border>
+                                <TextBlock
+                                    Grid.Column="1"
+                                    Margin="8,0,8,0"
+                                    VerticalAlignment="Center"
+                                    FontSize="14"
+                                    Text="{Binding Name}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    Grid.Column="2"
+                                    Margin="0,0,8,0"
+                                    FontSize="11"
+                                    Foreground="{Binding Accent}"
+                                    Style="{StaticResource Glyph}"
+                                    Text="{Binding LoopGlyph}" />
+                                <TextBlock
+                                    Grid.Column="3"
+                                    VerticalAlignment="Center"
+                                    FontFamily="{StaticResource CaptionFont}"
+                                    FontSize="12"
+                                    Style="{StaticResource Label}"
+                                    Text="{Binding DurationText}" />
                             </Grid>
-                            <ProgressBar Grid.Row="1" Value="{Binding Progress, Mode=OneWay}" Foreground="{Binding Accent}" Style="{StaticResource SlimProgress}" Height="4" Margin="0,3,0,0"/>
+                            <ProgressBar
+                                Grid.Row="1"
+                                Height="4"
+                                Margin="0,3,0,0"
+                                Foreground="{Binding Accent}"
+                                Style="{StaticResource SlimProgress}"
+                                Value="{Binding Progress, Mode=OneWay}" />
                         </Grid>
                     </Button>
-                    <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,6" Click="SoundSettings_Click" Tag="{Binding Id}" AutomationProperties.Name="{Binding SettingsLabel}">
-                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
+                    <Button
+                        Margin="0,0,6,6"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="{Binding SettingsLabel}"
+                        Click="SoundSettings_Click"
+                        Style="{StaticResource IconButton}"
+                        Tag="{Binding Id}">
+                        <TextBlock
+                            FontSize="12"
+                            Foreground="{StaticResource MutedBrush}"
+                            Style="{StaticResource Glyph}"
+                            Text="&#xE713;" />
                     </Button>
                 </Grid>
             </DataTemplate>
@@ -233,74 +433,261 @@
     </ui:FluentWindow.Resources>
 
     <Grid Background="{StaticResource CanvasBrush}">
-        <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <ui:TitleBar Title="SoundDeck" Background="{StaticResource CanvasBrush}" Foreground="#A5AFBD" ButtonsForeground="#DCE4EF" ApplicationTheme="Dark" ForceShutdown="False">
-            <ui:TitleBar.Icon><ui:ImageIcon Source="pack://application:,,,/SoundDeck;component/Assets/SoundDeck.ico"/></ui:TitleBar.Icon>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ui:TitleBar
+            Title="SOUNDAXA"
+            ApplicationTheme="Dark"
+            Background="{StaticResource CanvasBrush}"
+            ButtonsForeground="#DCE4EF"
+            ForceShutdown="False"
+            Foreground="#A5AFBD">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/SOUNDAXA;component/Assets/SOUNDAXA.ico" />
+            </ui:TitleBar.Icon>
         </ui:TitleBar>
 
         <Grid Grid.Row="1">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
             <Grid Margin="24,12,24,16">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="pack://application:,,,/SoundDeck;component/Assets/SoundDeck.ico" Width="34" Height="34" Margin="0,0,12,0"/>
-                    <TextBlock Text="SoundDeck" FontSize="22" FontWeight="Bold" FontFamily="{StaticResource DisplayFont}"/>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                    <Image
+                        Width="34"
+                        Height="34"
+                        Margin="0,0,12,0"
+                        Source="pack://application:,,,/SOUNDAXA;component/Assets/SOUNDAXA.ico" />
+                    <TextBlock
+                        FontFamily="{StaticResource DisplayFont}"
+                        FontSize="22"
+                        FontWeight="Bold"
+                        Text="SOUNDAXA" />
                 </StackPanel>
-                <Border Grid.Column="1" Background="#191E25" BorderBrush="#2A333F" BorderThickness="1" CornerRadius="11" Padding="3" VerticalAlignment="Center">
+                <Border
+                    Grid.Column="1"
+                    Padding="3"
+                    VerticalAlignment="Center"
+                    Background="#191E25"
+                    BorderBrush="#2A333F"
+                    BorderThickness="1"
+                    CornerRadius="11">
                     <StackPanel Orientation="Horizontal">
-                        <ToggleButton x:Name="SoundsTab" Content="Library" IsChecked="True" Style="{StaticResource NavigationTab}" Click="Tab_Click"/>
-                        <ToggleButton x:Name="YouTubeTab" Content="YouTube" Style="{StaticResource NavigationTab}" Click="Tab_Click"/>
-                        <ToggleButton x:Name="MyinstantsTab" Content="Myinstants" Style="{StaticResource NavigationTab}" Click="Tab_Click"/>
+                        <ToggleButton
+                            x:Name="SoundsTab"
+                            Click="Tab_Click"
+                            Content="Library"
+                            IsChecked="True"
+                            Style="{StaticResource NavigationTab}" />
+                        <ToggleButton
+                            x:Name="YouTubeTab"
+                            Click="Tab_Click"
+                            Content="YouTube"
+                            Style="{StaticResource NavigationTab}" />
+                        <ToggleButton
+                            x:Name="MyinstantsTab"
+                            Click="Tab_Click"
+                            Content="Myinstants"
+                            Style="{StaticResource NavigationTab}" />
                     </StackPanel>
                 </Border>
             </Grid>
 
-            <!-- Library -->
-            <Grid x:Name="SoundboardPanel" Grid.Row="1" Margin="24,0,24,0">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                <Grid Grid.Row="1" Margin="0,0,0,16" SizeChanged="Toolbar_SizeChanged">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid
+                x:Name="SoundboardPanel"
+                Grid.Row="1"
+                Margin="24,0,24,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid
+                    Grid.Row="1"
+                    Margin="0,0,0,16"
+                    SizeChanged="Toolbar_SizeChanged">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="BoardTitle" Text="Offline library" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource DisplayFont}"/>
-                        <TextBlock x:Name="SoundCount" Style="{StaticResource Label}" Text="0 sounds" Margin="0,4,0,0"/>
+                        <TextBlock
+                            x:Name="BoardTitle"
+                            MaxWidth="260"
+                            VerticalAlignment="Center"
+                            FontFamily="{StaticResource DisplayFont}"
+                            FontSize="20"
+                            FontWeight="Bold"
+                            Text="Offline library"
+                            TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                            x:Name="SoundCount"
+                            Margin="0,4,0,0"
+                            Style="{StaticResource Label}"
+                            Text="0 sounds" />
                     </StackPanel>
-                    <WrapPanel x:Name="ToolbarControls" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" MaxWidth="520">
-                        <ui:TextBox x:Name="SearchBox" Style="{StaticResource TextInput}" PlaceholderText="Search sounds" Width="190" Margin="0,0,12,0" TextChanged="Search_Changed"/>
-                        <CheckBox x:Name="LoopAll" Content="Loop all" VerticalAlignment="Center" Margin="0,0,14,0" Click="Preferences_Click"/>
-                        <Button x:Name="DensityButton" Style="{StaticResource IconButton}" Click="Density_Click" Margin="0,0,8,0" AutomationProperties.Name="Toggle compact lists and larger cards"><TextBlock x:Name="DensityIcon" Style="{StaticResource Glyph}" Text="&#xE80A;"/></Button>
-                        <Button x:Name="AddSounds" Content="+ Add sounds" Style="{StaticResource PrimaryButton}" Click="Import_Click"/>
+                    <WrapPanel
+                        x:Name="ToolbarControls"
+                        Grid.Column="1"
+                        MaxWidth="520"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center">
+                        <ui:TextBox
+                            x:Name="SearchBox"
+                            Width="190"
+                            Margin="0,0,12,0"
+                            PlaceholderText="Search sounds"
+                            Style="{StaticResource TextInput}"
+                            TextChanged="Search_Changed" />
+                        <CheckBox
+                            x:Name="LoopAll"
+                            Margin="0,0,14,0"
+                            VerticalAlignment="Center"
+                            Click="Preferences_Click"
+                            Content="Loop all" />
+                        <Button
+                            x:Name="DensityButton"
+                            Margin="0,0,8,0"
+                            AutomationProperties.Name="Toggle compact lists and larger cards"
+                            Click="Density_Click"
+                            Style="{StaticResource IconButton}">
+                            <TextBlock
+                                x:Name="DensityIcon"
+                                Style="{StaticResource Glyph}"
+                                Text="&#xE80A;" />
+                        </Button>
+                        <Button
+                            x:Name="AddSounds"
+                            Click="Import_Click"
+                            Content="+ Add sounds"
+                            Style="{StaticResource PrimaryButton}" />
                     </WrapPanel>
                 </Grid>
                 <Grid Grid.Row="2">
-                    <ScrollViewer x:Name="PadScroll" Style="{StaticResource PageScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,14" SizeChanged="Pads_SizeChanged">
+                    <ScrollViewer
+                        x:Name="PadScroll"
+                        Padding="0,0,2,14"
+                        HorizontalScrollBarVisibility="Disabled"
+                        SizeChanged="Pads_SizeChanged"
+                        Style="{StaticResource PageScroll}"
+                        VerticalScrollBarVisibility="Auto">
                         <Grid>
                             <Grid x:Name="CompactLists">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <ItemsControl x:Name="LeftPads" ItemTemplate="{StaticResource CompactSoundRow}" VerticalAlignment="Top"/>
-                                <Border Grid.Column="1" Width="1" Background="#252D37" Margin="0,2,0,8"/>
-                                <ItemsControl x:Name="RightPads" Grid.Column="2" ItemTemplate="{StaticResource CompactSoundRow}" VerticalAlignment="Top"/>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ItemsControl
+                                    x:Name="LeftPads"
+                                    VerticalAlignment="Top"
+                                    ItemTemplate="{StaticResource CompactSoundRow}" />
+                                <Border
+                                    Grid.Column="1"
+                                    Width="1"
+                                    Margin="0,2,0,8"
+                                    Background="#252D37" />
+                                <ItemsControl
+                                    x:Name="RightPads"
+                                    Grid.Column="2"
+                                    VerticalAlignment="Top"
+                                    ItemTemplate="{StaticResource CompactSoundRow}" />
                             </Grid>
                             <ItemsControl x:Name="Pads">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid Width="{Binding Width}" Height="{Binding Height}" Margin="0,0,10,10">
-                                            <Button Style="{StaticResource PadButton}" Click="Pad_Click" Tag="{Binding Id}" AutomationProperties.Name="{Binding ActionLabel}">
+                                        <Grid
+                                            Width="{Binding Width}"
+                                            Height="{Binding Height}"
+                                            Margin="0,0,10,10">
+                                            <Button
+                                                AutomationProperties.Name="{Binding ActionLabel}"
+                                                Click="Pad_Click"
+                                                Style="{StaticResource PadButton}"
+                                                Tag="{Binding Id}">
                                                 <Grid Margin="14,10,14,10">
-                                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                                    <Border Background="{Binding ActiveBrush}" CornerRadius="8" Width="26" Height="26"><TextBlock Text="{Binding PlayGlyph}" Foreground="{Binding Accent}" FontSize="11" Style="{StaticResource Glyph}"/></Border>
-                                                    <TextBlock Grid.Row="1" Text="{Binding Name}" FontSize="14" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" VerticalAlignment="Center" Margin="0,7,0,5"/>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="*" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <Border
+                                                        Width="26"
+                                                        Height="26"
+                                                        Background="{Binding ActiveBrush}"
+                                                        CornerRadius="8">
+                                                        <TextBlock
+                                                            FontSize="11"
+                                                            Foreground="{Binding Accent}"
+                                                            Style="{StaticResource Glyph}"
+                                                            Text="{Binding PlayGlyph}" />
+                                                    </Border>
+                                                    <TextBlock
+                                                        Grid.Row="1"
+                                                        MaxHeight="40"
+                                                        Margin="0,7,0,5"
+                                                        VerticalAlignment="Center"
+                                                        FontSize="14"
+                                                        Text="{Binding Name}"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        TextWrapping="Wrap" />
                                                     <DockPanel Grid.Row="2" Margin="0,0,0,9">
-                                                        <TextBlock Text="{Binding LoopGlyph}" DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{Binding Accent}" Width="18" Margin="6,0,0,0" HorizontalAlignment="Right"/>
-                                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Label}" FontSize="12" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource CaptionFont}"/>
+                                                        <TextBlock
+                                                            Width="18"
+                                                            Margin="6,0,0,0"
+                                                            HorizontalAlignment="Right"
+                                                            DockPanel.Dock="Right"
+                                                            FontFamily="Segoe MDL2 Assets"
+                                                            FontSize="12"
+                                                            Foreground="{Binding Accent}"
+                                                            Text="{Binding LoopGlyph}" />
+                                                        <TextBlock
+                                                            FontFamily="{StaticResource CaptionFont}"
+                                                            FontSize="12"
+                                                            Style="{StaticResource Label}"
+                                                            Text="{Binding Detail}"
+                                                            TextTrimming="CharacterEllipsis" />
                                                     </DockPanel>
-                                                    <ProgressBar Grid.Row="3" Value="{Binding Progress, Mode=OneWay}" Foreground="{Binding Accent}" Style="{StaticResource SlimProgress}"/>
+                                                    <ProgressBar
+                                                        Grid.Row="3"
+                                                        Foreground="{Binding Accent}"
+                                                        Style="{StaticResource SlimProgress}"
+                                                        Value="{Binding Progress, Mode=OneWay}" />
                                                 </Grid>
                                             </Button>
-                                            <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,9,9,0" Click="SoundSettings_Click" Tag="{Binding Id}" AutomationProperties.Name="{Binding SettingsLabel}">
-                                                <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" Foreground="{StaticResource MutedBrush}" FontSize="13"/>
+                                            <Button
+                                                Margin="0,9,9,0"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                AutomationProperties.Name="{Binding SettingsLabel}"
+                                                Click="SoundSettings_Click"
+                                                Style="{StaticResource IconButton}"
+                                                Tag="{Binding Id}">
+                                                <TextBlock
+                                                    FontSize="13"
+                                                    Foreground="{StaticResource MutedBrush}"
+                                                    Style="{StaticResource Glyph}"
+                                                    Text="&#xE713;" />
                                             </Button>
                                         </Grid>
                                     </DataTemplate>
@@ -308,79 +695,277 @@
                             </ItemsControl>
                         </Grid>
                     </ScrollViewer>
-                    <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
-                        <Border Width="68" Height="68" CornerRadius="20" Background="#20332D" HorizontalAlignment="Center" Margin="0,0,0,20"><TextBlock Text="&#xE8D6;" Style="{StaticResource Glyph}" FontSize="28" Foreground="{StaticResource AccentBrush}"/></Border>
-                        <TextBlock x:Name="EmptyTitle" Text="No sounds" FontSize="24" FontWeight="Light" HorizontalAlignment="Center" FontFamily="{StaticResource DisplayFont}"/>
-                        <TextBlock x:Name="EmptyDetail" Text="" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" MaxWidth="340" TextAlignment="Center" Margin="0,10,0,20" Visibility="Collapsed"/>
-                        <Button x:Name="EmptyAdd" Content="+ Add your first sounds" Style="{StaticResource PrimaryButton}" Click="Import_Click" HorizontalAlignment="Center"/>
+                    <StackPanel
+                        x:Name="EmptyState"
+                        Margin="20"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                        <Border
+                            Width="68"
+                            Height="68"
+                            Margin="0,0,0,20"
+                            HorizontalAlignment="Center"
+                            Background="#222831"
+                            CornerRadius="20">
+                            <TextBlock
+                                FontSize="28"
+                                Foreground="{StaticResource AccentBrush}"
+                                Style="{StaticResource Glyph}"
+                                Text="&#xE8D6;" />
+                        </Border>
+                        <TextBlock
+                            x:Name="EmptyTitle"
+                            HorizontalAlignment="Center"
+                            FontFamily="{StaticResource DisplayFont}"
+                            FontSize="24"
+                            FontWeight="Light"
+                            Text="No sounds" />
+                        <TextBlock
+                            x:Name="EmptyDetail"
+                            MaxWidth="340"
+                            Margin="0,10,0,20"
+                            Foreground="{StaticResource MutedBrush}"
+                            Text=""
+                            TextAlignment="Center"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
+                        <Button
+                            x:Name="EmptyAdd"
+                            HorizontalAlignment="Center"
+                            Click="Import_Click"
+                            Content="+ Add your first sounds"
+                            Style="{StaticResource PrimaryButton}" />
                     </StackPanel>
                 </Grid>
             </Grid>
 
-            <!-- YouTube (WebView2) -->
-            <Grid x:Name="YouTubePanel" Grid.Row="1" Margin="24,0,24,24" Visibility="Collapsed">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                <DockPanel Margin="0,0,0,12">
-                    <Button DockPanel.Dock="Left" Style="{StaticResource ActionButton}" Content="← Back" Click="YouTubeBack_Click" Margin="0,0,8,0" Padding="10,7"/>
-                    <Button DockPanel.Dock="Left" Style="{StaticResource ActionButton}" Content="Home" Click="YouTubeHome_Click" Margin="0,0,8,0" Padding="10,7"/>
-                    <Button DockPanel.Dock="Left" Style="{StaticResource ActionButton}" Content="Reload" Click="YouTubeReload_Click" Margin="0,0,8,0" Padding="10,7"/>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource ActionButton}" Content="Open external" Click="YouTubeExternal_Click" Padding="10,7"/>
-                    <ui:TextBox x:Name="YouTubeAddress" Style="{StaticResource TextInput}" PlaceholderText="YouTube URL or search" KeyDown="YouTubeAddress_KeyDown" Margin="0,0,8,0"/>
-                </DockPanel>
-                <Border Grid.Row="1" Background="#080A0D" BorderBrush="#29303B" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+            <Grid
+                x:Name="YouTubePanel"
+                Grid.Row="1"
+                Margin="24,0,24,24"
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Margin="0,0,0,12" Orientation="Horizontal">
+                    <Button
+                        Margin="0,0,8,0"
+                        Padding="10,7"
+                        Click="YouTubeBack_Click"
+                        Content="â† Back"
+                        Style="{StaticResource ActionButton}" />
+                    <Button
+                        Margin="0,0,8,0"
+                        Padding="10,7"
+                        Click="YouTubeHome_Click"
+                        Content="Home"
+                        Style="{StaticResource ActionButton}" />
+                    <Button
+                        Padding="10,7"
+                        Click="YouTubeReload_Click"
+                        Content="Reload"
+                        Style="{StaticResource ActionButton}" />
+                </StackPanel>
+                <ui:InfoBar
+                    x:Name="WebView2InfoBar"
+                    Title="WebView2 Runtime required"
+                    Grid.Row="1"
+                    Margin="0,0,0,12"
+                    IsClosable="False"
+                    IsOpen="False"
+                    Message="Microsoft Edge WebView2 Runtime is not installed, so YouTube cannot be played. Install WebView2 Runtime and restart SOUNDAXA."
+                    Severity="Warning" />
+                <Border
+                    Grid.Row="2"
+                    Background="#080A0D"
+                    BorderBrush="#29303B"
+                    BorderThickness="1"
+                    ClipToBounds="True"
+                    CornerRadius="12">
                     <Grid>
-                        <wv2:WebView2 x:Name="YouTubeWeb" Source="https://www.youtube.com" NavigationCompleted="YouTubeWeb_NavigationCompleted"/>
-                        <TextBlock x:Name="YouTubeWebStatus" Text="Loading YouTube..." Style="{StaticResource Label}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <wv2:WebView2 x:Name="YouTubeWeb" NavigationCompleted="YouTubeWeb_NavigationCompleted" />
+                        <TextBlock
+                            x:Name="YouTubeWebStatus"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource Label}"
+                            Text="Loading YouTube..."
+                            Visibility="Collapsed" />
                     </Grid>
                 </Border>
             </Grid>
 
-            <!-- Myinstants -->
-            <Grid x:Name="MyinstantsPanel" Grid.Row="1" Margin="24,0,24,16" Visibility="Collapsed">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Grid
+                x:Name="MyinstantsPanel"
+                Grid.Row="1"
+                Margin="24,0,24,16"
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
                 <Grid Margin="0,0,0,16">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Button Style="{StaticResource IconButton}" Margin="0,0,10,0" Click="MyinstantsHome_Click" AutomationProperties.Name="Myinstants home"><TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;"/></Button>
-                    <ui:TextBox Grid.Column="1" x:Name="MyinstantsQuery" Style="{StaticResource TextInput}" PlaceholderText="Search Myinstants sounds" KeyDown="MyinstantsQuery_KeyDown"/>
-                    <Button Grid.Column="2" Style="{StaticResource ActionButton}" Margin="8,0,0,0" Click="MyinstantsSearch_Click"><TextBlock Style="{StaticResource Glyph}" Text="&#xE721;"/></Button>
-                    <ComboBox x:Name="MyinstantsSection" Grid.Column="3" Width="120" Margin="12,0,0,0" SelectedIndex="0" SelectionChanged="MyinstantsSection_Changed">
-                        <ComboBoxItem Content="Trending"/><ComboBoxItem Content="Popular"/><ComboBoxItem Content="New sounds"/>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button
+                        Margin="0,0,10,0"
+                        AutomationProperties.Name="Myinstants home"
+                        Click="MyinstantsHome_Click"
+                        Style="{StaticResource IconButton}">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE80F;" />
+                    </Button>
+                    <ui:TextBox
+                        x:Name="MyinstantsQuery"
+                        Grid.Column="1"
+                        KeyDown="MyinstantsQuery_KeyDown"
+                        PlaceholderText="Search Myinstants sounds"
+                        Style="{StaticResource TextInput}" />
+                    <Button
+                        Grid.Column="2"
+                        Margin="8,0,0,0"
+                        Click="MyinstantsSearch_Click"
+                        Style="{StaticResource ActionButton}">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE721;" />
+                    </Button>
+                    <ComboBox
+                        x:Name="MyinstantsSection"
+                        Grid.Column="3"
+                        Width="120"
+                        Margin="12,0,0,0"
+                        SelectedIndex="0"
+                        SelectionChanged="MyinstantsSection_Changed">
+                        <ComboBoxItem Content="Trending" />
+                        <ComboBoxItem Content="Popular" />
+                        <ComboBoxItem Content="New sounds" />
                     </ComboBox>
                 </Grid>
                 <DockPanel Grid.Row="1" Margin="0,0,0,14">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="MyinstantsRefresh_Click"><TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;"/></Button>
-                    <ui:ProgressRing x:Name="MyinstantsLoading" DockPanel.Dock="Right" Width="18" Height="18" IsIndeterminate="True" Visibility="Collapsed" Margin="12,0,0,0"/>
-                    <TextBlock x:Name="MyinstantsStatus" Text="" Style="{StaticResource Label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <Button
+                        Click="MyinstantsRefresh_Click"
+                        DockPanel.Dock="Right"
+                        Style="{StaticResource IconButton}">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" />
+                    </Button>
+                    <ui:ProgressRing
+                        x:Name="MyinstantsLoading"
+                        Width="18"
+                        Height="18"
+                        Margin="12,0,0,0"
+                        DockPanel.Dock="Right"
+                        IsIndeterminate="True"
+                        Visibility="Collapsed" />
+                    <TextBlock
+                        x:Name="MyinstantsStatus"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource Label}"
+                        Text=""
+                        TextTrimming="CharacterEllipsis" />
                 </DockPanel>
                 <Grid Grid.Row="2">
-                    <ScrollViewer x:Name="MyinstantsScroll" Style="{StaticResource PageScroll}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ScrollChanged="MyinstantsScroll_Changed">
+                    <ScrollViewer
+                        x:Name="MyinstantsScroll"
+                        HorizontalScrollBarVisibility="Disabled"
+                        ScrollChanged="MyinstantsScroll_Changed"
+                        Style="{StaticResource PageScroll}"
+                        VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <ItemsControl x:Name="MyinstantsResults" Tag="194" SizeChanged="MyinstantsResults_SizeChanged">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl
+                                x:Name="MyinstantsResults"
+                                SizeChanged="MyinstantsResults_SizeChanged"
+                                Tag="194">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Grid Width="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Height="124" Margin="0,0,12,12">
-                                            <Button Style="{StaticResource PadButton}" Click="InstantPlay_Click" AutomationProperties.Name="{Binding Name}">
+                                        <Grid
+                                            Width="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            Height="124"
+                                            Margin="0,0,12,12">
+                                            <Button
+                                                AutomationProperties.Name="{Binding Name}"
+                                                Click="InstantPlay_Click"
+                                                Style="{StaticResource PadButton}">
                                                 <Grid Margin="14,12,14,10">
-                                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                                    <Border Width="30" Height="30" CornerRadius="9" Background="#222A32" HorizontalAlignment="Left"><TextBlock Style="{StaticResource Glyph}" Text="{Binding PlayGlyph}" Foreground="{Binding Accent}" FontSize="13"/></Border>
-                                                    <TextBlock Grid.Row="1" Text="{Binding Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="38" Margin="0,9,0,7" VerticalAlignment="Center"/>
-                                                    <ProgressBar Grid.Row="2" Style="{StaticResource SlimProgress}" Value="{Binding Progress, Mode=OneWay}" Foreground="{Binding Accent}" Height="4"/>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="*" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <Border
+                                                        Width="30"
+                                                        Height="30"
+                                                        HorizontalAlignment="Left"
+                                                        Background="#222A32"
+                                                        CornerRadius="9">
+                                                        <TextBlock
+                                                            FontSize="13"
+                                                            Foreground="{Binding Accent}"
+                                                            Style="{StaticResource Glyph}"
+                                                            Text="{Binding PlayGlyph}" />
+                                                    </Border>
+                                                    <TextBlock
+                                                        Grid.Row="1"
+                                                        MaxHeight="38"
+                                                        Margin="0,9,0,7"
+                                                        VerticalAlignment="Center"
+                                                        Text="{Binding Name}"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        TextWrapping="Wrap" />
+                                                    <ProgressBar
+                                                        Grid.Row="2"
+                                                        Height="4"
+                                                        Foreground="{Binding Accent}"
+                                                        Style="{StaticResource SlimProgress}"
+                                                        Value="{Binding Progress, Mode=OneWay}" />
                                                 </Grid>
                                             </Button>
-                                            <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Click="InstantAdd_Click" IsEnabled="{Binding CanAdd}" AutomationProperties.Name="{Binding AddHint}">
+                                            <Button
+                                                Margin="0,8,8,0"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                AutomationProperties.Name="{Binding AddHint}"
+                                                Click="InstantAdd_Click"
+                                                IsEnabled="{Binding CanAdd}">
                                                 <Button.Style>
-                                                    <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
-                                                        <Style.Triggers><DataTrigger Binding="{Binding IsSaved}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                                    <Style BasedOn="{StaticResource IconButton}" TargetType="Button">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSaved}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
                                                     </Style>
                                                 </Button.Style>
-                                                <TextBlock Style="{StaticResource Glyph}" Text="{Binding AddGlyph}" Foreground="{StaticResource AccentBrush}" FontSize="16"/>
+                                                <TextBlock
+                                                    FontSize="16"
+                                                    Foreground="{StaticResource AccentBrush}"
+                                                    Style="{StaticResource Glyph}"
+                                                    Text="{Binding AddGlyph}" />
                                             </Button>
-                                            <TextBlock Text="&#xE73E;" Foreground="{StaticResource AccentBrush}" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,16,0">
+                                            <TextBlock
+                                                Margin="0,16,16,0"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                FontSize="16"
+                                                Foreground="{StaticResource AccentBrush}"
+                                                Text="&#xE73E;">
                                                 <TextBlock.Style>
-                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                        <Style.Triggers><DataTrigger Binding="{Binding IsSaved}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                                    <Style BasedOn="{StaticResource Glyph}" TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSaved}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
                                                     </Style>
                                                 </TextBlock.Style>
                                             </TextBlock>
@@ -388,119 +973,374 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button x:Name="MyinstantsMore" Content="Load more sounds" Style="{StaticResource ActionButton}" HorizontalAlignment="Center" Margin="0,8,0,16" Click="MyinstantsMore_Click" IsEnabled="False"/>
+                            <Button
+                                x:Name="MyinstantsMore"
+                                Margin="0,8,0,16"
+                                HorizontalAlignment="Center"
+                                Click="MyinstantsMore_Click"
+                                Content="Load more sounds"
+                                IsEnabled="False"
+                                Style="{StaticResource ActionButton}" />
                         </StackPanel>
                     </ScrollViewer>
-                    <StackPanel x:Name="MyinstantsEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
-                        <TextBlock x:Name="MyinstantsEmptyTitle" Text="No sounds" FontSize="22" FontWeight="Light" HorizontalAlignment="Center" FontFamily="{StaticResource DisplayFont}"/>
-                        <TextBlock x:Name="MyinstantsEmptyDetail" Text="" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="400" Margin="0,12,0,0" Visibility="Collapsed"/>
+                    <StackPanel
+                        x:Name="MyinstantsEmpty"
+                        Margin="24"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                        <TextBlock
+                            x:Name="MyinstantsEmptyTitle"
+                            HorizontalAlignment="Center"
+                            FontFamily="{StaticResource DisplayFont}"
+                            FontSize="22"
+                            FontWeight="Light"
+                            Text="No sounds" />
+                        <TextBlock
+                            x:Name="MyinstantsEmptyDetail"
+                            MaxWidth="400"
+                            Margin="0,12,0,0"
+                            Foreground="{StaticResource MutedBrush}"
+                            Text=""
+                            TextAlignment="Center"
+                            TextWrapping="Wrap"
+                            Visibility="Collapsed" />
                     </StackPanel>
                 </Grid>
             </Grid>
 
-            <Border x:Name="Notice" Grid.Row="2" Margin="24,0,24,12" Background="#352C20" BorderBrush="#685334" BorderThickness="1" CornerRadius="8" Visibility="Collapsed" Padding="12,8">
+            <Border
+                x:Name="Notice"
+                Grid.Row="2"
+                Margin="24,0,24,12"
+                Padding="12,8"
+                Background="#352C20"
+                BorderBrush="#685334"
+                BorderThickness="1"
+                CornerRadius="8"
+                Visibility="Collapsed">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="Dismiss_Click" AutomationProperties.Name="Dismiss message"><TextBlock Style="{StaticResource Glyph}" Text="&#xE711;" FontSize="12"/></Button>
-                    <TextBlock x:Name="NoticeText" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#F1DBB7"/>
+                    <Button
+                        AutomationProperties.Name="Dismiss message"
+                        Click="Dismiss_Click"
+                        DockPanel.Dock="Right"
+                        Style="{StaticResource IconButton}">
+                        <TextBlock
+                            FontSize="12"
+                            Style="{StaticResource Glyph}"
+                            Text="&#xE711;" />
+                    </Button>
+                    <TextBlock
+                        x:Name="NoticeText"
+                        VerticalAlignment="Center"
+                        Foreground="#F1DBB7"
+                        TextWrapping="Wrap" />
                 </DockPanel>
             </Border>
 
-            <Border Grid.Row="3" Background="#15181D" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="24,12">
+            <Border
+                Grid.Row="3"
+                Padding="24,12"
+                Background="#15181D"
+                BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="0,1,0,0">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
                     <Grid Margin="0,0,18,0">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="Broadcast volume" Style="{StaticResource Label}" Grid.ColumnSpan="2"/>
-                        <TextBlock x:Name="MasterLabel" Text="80%" FontSize="12" Grid.Column="2"/>
-                        <Button x:Name="MuteButton" Grid.Row="1" Style="{StaticResource IconButton}" Click="Mute_Click" AutomationProperties.Name="Mute SoundDeck broadcast"><TextBlock x:Name="VolumeIcon" Text="&#xE767;" Style="{StaticResource Glyph}" FontSize="16"/></Button>
-                        <Slider x:Name="MasterVolume" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Minimum="0" Maximum="200" Value="80" SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" Margin="8,0,0,0" Height="34" Style="{StaticResource VolumeSlider}" IsMoveToPointEnabled="True" ValueChanged="Volume_Changed" AutomationProperties.Name="Broadcast volume"/>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Grid.ColumnSpan="2"
+                            Style="{StaticResource Label}"
+                            Text="Broadcast volume" />
+                        <TextBlock
+                            x:Name="MasterLabel"
+                            Grid.Column="2"
+                            FontSize="12"
+                            Text="80%" />
+                        <Button
+                            x:Name="MuteButton"
+                            Grid.Row="1"
+                            AutomationProperties.Name="Mute SOUNDAXA broadcast"
+                            Click="Mute_Click"
+                            Style="{StaticResource IconButton}">
+                            <TextBlock
+                                x:Name="VolumeIcon"
+                                FontSize="16"
+                                Style="{StaticResource Glyph}"
+                                Text="&#xE767;" />
+                        </Button>
+                        <Slider
+                            x:Name="MasterVolume"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Grid.ColumnSpan="2"
+                            Height="34"
+                            Margin="8,0,0,0"
+                            AutomationProperties.Name="Broadcast volume"
+                            IsMoveToPointEnabled="True"
+                            IsSnapToTickEnabled="True"
+                            LargeChange="10"
+                            Maximum="200"
+                            Minimum="0"
+                            SmallChange="1"
+                            Style="{StaticResource VolumeSlider}"
+                            TickFrequency="1"
+                            ValueChanged="Volume_Changed"
+                            Value="80" />
                     </Grid>
                     <Grid Grid.Column="1">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="Listening volume" Style="{StaticResource Label}"/>
-                        <TextBlock x:Name="ListeningLabel" Text="80%" FontSize="12" Grid.Column="1"/>
-                        <Slider x:Name="ListeningVolume" Grid.Row="1" Grid.ColumnSpan="2" Minimum="0" Maximum="200" Value="80" SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" Height="34" Style="{StaticResource VolumeSlider}" IsMoveToPointEnabled="True" ValueChanged="Listening_Changed" AutomationProperties.Name="Listening volume"/>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Label}" Text="Listening volume" />
+                        <TextBlock
+                            x:Name="ListeningLabel"
+                            Grid.Column="1"
+                            FontSize="12"
+                            Text="80%" />
+                        <Slider
+                            x:Name="ListeningVolume"
+                            Grid.Row="1"
+                            Grid.ColumnSpan="2"
+                            Height="34"
+                            AutomationProperties.Name="Listening volume"
+                            IsMoveToPointEnabled="True"
+                            IsSnapToTickEnabled="True"
+                            LargeChange="10"
+                            Maximum="200"
+                            Minimum="0"
+                            SmallChange="1"
+                            Style="{StaticResource VolumeSlider}"
+                            TickFrequency="1"
+                            ValueChanged="Listening_Changed"
+                            Value="80" />
                     </Grid>
-                    <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12,0,0" LastChildFill="True">
-                        <Button x:Name="StopAllButton" DockPanel.Dock="Right" Content="■ Stop all" Style="{StaticResource ActionButton}" IsEnabled="False" Click="StopAll_Click" Margin="10,0,0,0" Padding="10,6"/>
+                    <DockPanel
+                        Grid.Row="1"
+                        Grid.ColumnSpan="2"
+                        Margin="0,12,0,0"
+                        LastChildFill="True">
+                        <Button
+                            x:Name="StopAllButton"
+                            Margin="10,0,0,0"
+                            Padding="10,6"
+                            Click="StopAll_Click"
+                            Content="â–  Stop all"
+                            DockPanel.Dock="Right"
+                            IsEnabled="False"
+                            Style="{StaticResource ActionButton}" />
                         <WrapPanel VerticalAlignment="Center">
-                            <ToggleButton x:Name="MicrophoneToggle" Content="Microphone" Style="{StaticResource BoardChip}" Click="RoutingToggle_Click"/>
-                            <ToggleButton x:Name="HearSoundsToggle" Content="Hear sounds" Style="{StaticResource BoardChip}" IsChecked="True" Click="RoutingToggle_Click"/>
-                            <ToggleButton x:Name="HearMicToggle" Content="Hear mic" Style="{StaticResource BoardChip}" IsEnabled="False" Click="RoutingToggle_Click"/>
-                            <Button x:Name="AudioSettingsButton" Content="Audio settings" Style="{StaticResource ActionButton}" Click="AudioSettings_Click" Padding="10,7"/>
-                            <TextBlock x:Name="RoutingStatus" Text="Connecting audio..." Style="{StaticResource Label}" VerticalAlignment="Center" Margin="12,4,0,4"/>
+                            <ToggleButton
+                                x:Name="MicrophoneToggle"
+                                Click="RoutingToggle_Click"
+                                Content="Microphone"
+                                Style="{StaticResource BoardChip}" />
+                            <ToggleButton
+                                x:Name="HearSoundsToggle"
+                                Click="RoutingToggle_Click"
+                                Content="Hear sounds"
+                                IsChecked="True"
+                                Style="{StaticResource BoardChip}" />
+                            <ToggleButton
+                                x:Name="HearMicToggle"
+                                Click="RoutingToggle_Click"
+                                Content="Hear mic"
+                                IsEnabled="False"
+                                Style="{StaticResource BoardChip}" />
+                            <Button
+                                x:Name="AudioSettingsButton"
+                                Padding="10,7"
+                                Click="AudioSettings_Click"
+                                Content="Audio settings"
+                                Style="{StaticResource ActionButton}" />
+                            <TextBlock
+                                x:Name="RoutingStatus"
+                                Margin="12,4,0,4"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource Label}"
+                                Text="Connecting audio..." />
                         </WrapPanel>
                     </DockPanel>
                 </Grid>
             </Border>
 
-            <!-- Dialog overlay (sound settings / cable prompt) -->
-            <Grid x:Name="DialogOverlay" Grid.RowSpan="4" Background="#B8000000" Visibility="Collapsed" PreviewKeyDown="Dialog_KeyDown">
-                <Border Background="#1C2027" BorderBrush="#3B434F" BorderThickness="1" CornerRadius="16" Width="420" MaxHeight="520" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="26">
+            <Grid
+                x:Name="DialogOverlay"
+                Grid.RowSpan="4"
+                Background="#B8000000"
+                PreviewKeyDown="Dialog_KeyDown"
+                Visibility="Collapsed">
+                <Border
+                    Width="420"
+                    MaxHeight="520"
+                    Padding="26"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Background="#1C2027"
+                    BorderBrush="#3B434F"
+                    BorderThickness="1"
+                    CornerRadius="16">
                     <StackPanel>
-                        <TextBlock x:Name="DialogTitle" FontSize="22" FontWeight="Light" FontFamily="{StaticResource DisplayFont}"/>
-                        <TextBlock x:Name="DialogDescription" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,8,0,22"/>
+                        <TextBlock
+                            x:Name="DialogTitle"
+                            FontFamily="{StaticResource DisplayFont}"
+                            FontSize="22"
+                            FontWeight="Light" />
+                        <TextBlock
+                            x:Name="DialogDescription"
+                            Margin="0,8,0,22"
+                            Style="{StaticResource Label}"
+                            TextWrapping="Wrap" />
                         <StackPanel x:Name="NameField">
-                            <TextBlock Text="Name" Style="{StaticResource Label}" FontSize="12" Margin="0,0,0,8" FontFamily="{StaticResource CaptionFont}"/>
-                            <ui:TextBox x:Name="NameInput" Style="{StaticResource TextInput}" MaxLength="80"/>
+                            <TextBlock
+                                Margin="0,0,0,8"
+                                FontFamily="{StaticResource CaptionFont}"
+                                FontSize="12"
+                                Style="{StaticResource Label}"
+                                Text="Name" />
+                            <ui:TextBox
+                                x:Name="NameInput"
+                                MaxLength="80"
+                                Style="{StaticResource TextInput}" />
                         </StackPanel>
                         <StackPanel x:Name="SoundFields" Margin="0,20,0,0">
-                            <DockPanel><TextBlock x:Name="ClipVolumeLabel" DockPanel.Dock="Right" Text="100%"/><TextBlock Text="Sound volume" Style="{StaticResource Label}" FontSize="12" FontFamily="{StaticResource CaptionFont}"/></DockPanel>
-                            <Slider x:Name="ClipVolume" Minimum="0" Maximum="100" Value="100" SmallChange="1" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource VolumeSlider}" Margin="0,8,0,12" IsMoveToPointEnabled="True" ValueChanged="ClipVolume_Changed" AutomationProperties.Name="Sound volume"/>
-                            <CheckBox x:Name="ClipLoop" Content="Loop this sound"/>
+                            <DockPanel>
+                                <TextBlock
+                                    x:Name="ClipVolumeLabel"
+                                    DockPanel.Dock="Right"
+                                    Text="100%" />
+                                <TextBlock
+                                    FontFamily="{StaticResource CaptionFont}"
+                                    FontSize="12"
+                                    Style="{StaticResource Label}"
+                                    Text="Sound volume" />
+                            </DockPanel>
+                            <Slider
+                                x:Name="ClipVolume"
+                                Margin="0,8,0,12"
+                                AutomationProperties.Name="Sound volume"
+                                IsMoveToPointEnabled="True"
+                                IsSnapToTickEnabled="True"
+                                LargeChange="10"
+                                Maximum="100"
+                                Minimum="0"
+                                SmallChange="1"
+                                Style="{StaticResource VolumeSlider}"
+                                TickFrequency="1"
+                                ValueChanged="ClipVolume_Changed"
+                                Value="100" />
+                            <CheckBox x:Name="ClipLoop" Content="Loop this sound" />
                         </StackPanel>
-                        <TextBlock x:Name="DialogError" Foreground="#FF9BA6" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                        <TextBlock
+                            x:Name="DialogError"
+                            Margin="0,12,0,0"
+                            Foreground="#FF9BA6"
+                            TextWrapping="Wrap" />
                         <DockPanel Margin="0,24,0,0">
-                            <Button x:Name="DialogDelete" DockPanel.Dock="Left" Content="Delete" Style="{StaticResource ActionButton}" Foreground="#FF9BA6" Click="DialogDelete_Click"/>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button x:Name="DialogCancel" Content="Cancel" Style="{StaticResource ActionButton}" Click="DialogCancel_Click" Margin="0,0,8,0"/>
-                                <Button x:Name="DialogSave" Content="Save" Style="{StaticResource PrimaryButton}" Click="DialogSave_Click"/>
+                            <Button
+                                x:Name="DialogDelete"
+                                Click="DialogDelete_Click"
+                                Content="Delete"
+                                DockPanel.Dock="Left"
+                                Foreground="#FF9BA6"
+                                Style="{StaticResource ActionButton}" />
+                            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                                <Button
+                                    x:Name="DialogCancel"
+                                    Margin="0,0,8,0"
+                                    Click="DialogCancel_Click"
+                                    Content="Cancel"
+                                    Style="{StaticResource ActionButton}" />
+                                <Button
+                                    x:Name="DialogSave"
+                                    Click="DialogSave_Click"
+                                    Content="Save"
+                                    Style="{StaticResource PrimaryButton}" />
                             </StackPanel>
                         </DockPanel>
                     </StackPanel>
                 </Border>
             </Grid>
 
-            <!-- Routing overlay -->
-            <Grid x:Name="RoutingOverlay" Grid.RowSpan="4" Background="#B8000000" Visibility="Collapsed">
-                <Border Background="#1C2027" BorderBrush="#3B434F" BorderThickness="1" CornerRadius="16" Width="560" MaxHeight="700" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24">
-                    <Grid>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <TextBlock Text="Audio routing" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Margin="0,0,8,0">
-                                <TextBlock Text="Broadcast device" Style="{StaticResource Label}" Margin="0,0,0,7"/><ComboBox x:Name="BroadcastDevices" DisplayMemberPath="Name" SelectedValuePath="Id" MinHeight="36"/>
-                                <TextBlock Text="Listening device" Style="{StaticResource Label}" Margin="0,18,0,7"/><ComboBox x:Name="ListeningDevices" DisplayMemberPath="Name" SelectedValuePath="Id" MinHeight="36"/>
-                                <TextBlock Text="Microphone" Style="{StaticResource Label}" Margin="0,18,0,7"/><ComboBox x:Name="MicrophoneDevices" DisplayMemberPath="Name" SelectedValuePath="Id" MinHeight="36"/>
-                                <Grid Margin="0,20,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="Microphone level" Style="{StaticResource Label}"/><TextBlock x:Name="MicrophoneLabel" Grid.Column="1" Text="100%"/></Grid>
-                                <Slider x:Name="MicrophoneVolumeSlider" Minimum="0" Maximum="200" Value="100" SmallChange="1" LargeChange="10" Style="{StaticResource VolumeSlider}" ValueChanged="MicrophoneVolume_Changed" Margin="0,8,0,0" AutomationProperties.Name="Microphone level"/>
-                                <ProgressBar x:Name="MicrophoneMeter" Minimum="0" Maximum="1" Height="3" Margin="0,8,0,12" Foreground="{StaticResource AccentBrush}" Background="#2B303A"/>
-                                <CheckBox x:Name="MicrophoneEnabledBox" Content="Enable microphone" Margin="0,8,0,0"/>
-                                <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><CheckBox x:Name="HearSoundsBox" Content="Hear soundboards"/><CheckBox x:Name="HearMicrophoneBox" Grid.Column="1" Content="Hear microphone"/></Grid>
-                                <TextBlock Text="Microphone processing" FontWeight="SemiBold" Margin="0,22,0,0"/>
-                                <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><CheckBox x:Name="NoiseCancellationBox" Content="Noise cancellation"/><CheckBox x:Name="EchoCancellationBox" Grid.Column="1" Content="Echo cancellation"/></Grid>
-                                <TextBlock x:Name="RoutingErrorText" TextWrapping="Wrap" Foreground="#F1BC9C" Margin="0,16,0,0"/>
-                            </StackPanel>
-                        </ScrollViewer>
-                        <Grid Grid.Row="2" Margin="0,14,0,0">
-                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <Button x:Name="RefreshDevicesButton" Content="Refresh devices" Style="{StaticResource ActionButton}" HorizontalAlignment="Left" Click="RefreshDevices_Click"/>
-                            <Button Grid.Column="1" Content="Cancel" Style="{StaticResource ActionButton}" Click="RoutingCancel_Click" Margin="12,0,8,0"/>
-                            <Button x:Name="ApplyRoutingButton" Grid.Column="2" Content="Apply" Style="{StaticResource PrimaryButton}" Click="ApplyRouting_Click"/>
-                        </Grid>
-                    </Grid>
-                </Border>
-            </Grid>
 
-            <Grid x:Name="LoopLoading" Grid.RowSpan="4" Panel.ZIndex="1000" Background="#FA101216" Visibility="Collapsed" Focusable="True">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                    <ui:ProgressRing Width="36" Height="36" IsIndeterminate="True" Foreground="{StaticResource AccentBrush}"/>
-                    <TextBlock Text="Updating library" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="Light" Margin="0,20,0,0"/>
+
+            <Grid
+                x:Name="LoopLoading"
+                Grid.RowSpan="4"
+                Panel.ZIndex="1000"
+                Background="#FA101216"
+                Focusable="True"
+                Visibility="Collapsed">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ui:ProgressRing
+                        Width="36"
+                        Height="36"
+                        Foreground="{StaticResource AccentBrush}"
+                        IsIndeterminate="True" />
+                    <TextBlock
+                        Margin="0,20,0,0"
+                        FontFamily="{StaticResource DisplayFont}"
+                        FontSize="20"
+                        FontWeight="Light"
+                        Text="Updating library" />
                 </StackPanel>
             </Grid>
+
+            <tray:NotifyIcon
+                x:Name="TrayIcon"
+                Grid.RowSpan="4"
+                Icon="pack://application:,,,/SOUNDAXA;component/Assets/SOUNDAXA.ico"
+                LeftClick="TrayOpen_Click"
+                LeftDoubleClick="TrayOpen_Click"
+                MenuFontSize="14"
+                MenuOnRightClick="True"
+                TooltipText="SOUNDAXA">
+                <tray:NotifyIcon.Menu>
+                    <ContextMenu
+                        RenderOptions.BitmapScalingMode="HighQuality"
+                        RenderOptions.ClearTypeHint="Enabled"
+                        SnapsToDevicePixels="True"
+                        TextOptions.TextFormattingMode="Display"
+                        TextOptions.TextRenderingMode="ClearType">
+                        <ui:MenuItem Click="TrayOpen_Click" Header="Open SOUNDAXA">
+                            <ui:MenuItem.Icon>
+                                <ui:SymbolIcon Symbol="WindowNew24" />
+                            </ui:MenuItem.Icon>
+                        </ui:MenuItem>
+                        <ui:MenuItem Click="TrayStopAll_Click" Header="Stop all sounds">
+                            <ui:MenuItem.Icon>
+                                <ui:SymbolIcon Symbol="Stop24" />
+                            </ui:MenuItem.Icon>
+                        </ui:MenuItem>
+                        <Separator />
+                        <ui:MenuItem Click="TrayExit_Click" Header="Exit">
+                            <ui:MenuItem.Icon>
+                                <ui:SymbolIcon Symbol="Dismiss24" />
+                            </ui:MenuItem.Icon>
+                        </ui:MenuItem>
+                    </ContextMenu>
+                </tray:NotifyIcon.Menu>
+            </tray:NotifyIcon>
         </Grid>
     </Grid>
 </ui:FluentWindow>
+

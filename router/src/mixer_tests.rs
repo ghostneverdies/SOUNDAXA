@@ -117,9 +117,12 @@ fn gain_ramps_and_clipping_keep_output_finite() {
 fn stalled_consumers_resume_recent_audio_without_a_long_backlog() {
     for rate in [44_100, 48_000, 96_000] {
         let mut queue = AudioQueue::new(rate);
-        for frame in 0..rate { queue.push([frame as f32 / rate as f32; 2]); }
-        // The first 2 ms crossfade prevents a hard jump while discarding stale audio.
-        for _ in 0..96 { queue.read(48_000); }
+        for frame in 0..rate {
+            queue.push([frame as f32 / rate as f32; 2]);
+        }
+        for _ in 0..96 {
+            queue.read(48_000);
+        }
         assert!(queue.read(48_000)[0] > 0.97);
         assert!(queue.frames.len() <= rate as usize * 20 / 1000);
         assert!(queue.frames.len() > rate as usize * 15 / 1000);
@@ -129,16 +132,24 @@ fn stalled_consumers_resume_recent_audio_without_a_long_backlog() {
 #[test]
 fn short_packet_gaps_do_not_discard_audio() {
     let mut queue = AudioQueue::new(48_000);
-    for _ in 0..960 { queue.push([0.25; 2]); }
-    for _ in 0..480 { assert_eq!(queue.read(48_000), [0.25; 2]); }
-    for _ in 0..480 { queue.push([0.5; 2]); }
-    for _ in 0..480 { assert!(queue.read(48_000)[0] >= 0.25); }
+    for _ in 0..960 {
+        queue.push([0.25; 2]);
+    }
+    for _ in 0..480 {
+        assert_eq!(queue.read(48_000), [0.25; 2]);
+    }
+    for _ in 0..480 {
+        queue.push([0.5; 2]);
+    }
+    for _ in 0..480 {
+        assert!(queue.read(48_000)[0] >= 0.25);
+    }
     assert!(queue.read(48_000)[0] > 0.49);
 }
 
 #[test]
 fn echo_alignment_catches_up_after_a_mixer_stall() {
-    use crate::devices::{CaptureQueue, sample_time};
+    use crate::devices::{sample_time, CaptureQueue};
     let origin = std::time::Duration::from_secs(1);
     let mut mic = CaptureQueue::new(48_000);
     let mut render = CaptureQueue::new(48_000);
@@ -146,10 +157,21 @@ fn echo_alignment_catches_up_after_a_mixer_stall() {
     for i in 0..12_000 {
         let at = sample_time(origin, i, 48_000);
         let frame = [i as f32 / 48_000.; 2];
-        mic.push(at, frame); render.push(at, frame);
+        mic.push(at, frame);
+        render.push(at, frame);
     }
-    let mut input = [[0.; 2]; FRAMES]; let mut reference = input;
-    assert!(CaptureQueue::align(&mut mic, &mut render, &mut cursor, &mut input, &mut reference));
-    assert!(input[0][0] > 0.21, "AEC must resume recent packets rather than retaining 250 ms of delay");
+    let mut input = [[0.; 2]; FRAMES];
+    let mut reference = input;
+    assert!(CaptureQueue::align(
+        &mut mic,
+        &mut render,
+        &mut cursor,
+        &mut input,
+        &mut reference
+    ));
+    assert!(
+        input[0][0] > 0.21,
+        "AEC must resume recent packets rather than retaining 250 ms of delay"
+    );
     assert_eq!(input, reference);
 }

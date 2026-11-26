@@ -6,7 +6,6 @@ use windows::{
     },
 };
 
-// Own the complete variable-length WASAPI mix format until Initialize finishes.
 pub struct WaveFormat {
     pub raw: *mut WAVEFORMATEX,
     pub channels: usize,

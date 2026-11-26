@@ -1,13 +1,13 @@
-mod devices;
+﻿mod devices;
+mod engine;
+mod mixer;
+mod speech;
 mod wasapi;
 mod wave_format;
-mod mixer;
-mod engine;
-mod speech;
 
 use devices::Faults;
-use mixer::Levels;
 use engine::run;
+use mixer::Levels;
 use serde_json::{json, Value};
 use std::{
     ffi::{c_char, CStr, CString},
@@ -18,8 +18,6 @@ use std::{
     time::Duration,
 };
 
-// The callback fills interleaved stereo float PCM at 48 kHz. It must remain
-// rooted by the C# host until sd_destroy has joined this engine's thread.
 type Source = extern "C" fn(*mut f32, u32);
 enum Command {
     Configure(Value, mpsc::Sender<Value>),
@@ -53,8 +51,6 @@ pub extern "C" fn sd_devices() -> *mut c_char {
     guarded(devices::catalogue)
 }
 
-/// # Safety
-/// `value` must be a string returned by this DLL, freed exactly once.
 #[no_mangle]
 pub unsafe extern "C" fn sd_free_string(value: *mut c_char) {
     if !value.is_null() {
@@ -72,7 +68,7 @@ pub extern "C" fn sd_create(source: Option<Source>) -> *mut Router {
         let peaks = Arc::new(Mutex::new([0.; 5]));
         let (l, f, p) = (levels.clone(), faults.clone(), peaks.clone());
         let worker = thread::Builder::new()
-            .name("SoundDeck mixer".into())
+            .name("SOUNDAXA mixer".into())
             .spawn(move || {
                 if catch_unwind(AssertUnwindSafe(|| run(receiver, source, l, f.clone(), p)))
                     .is_err()
@@ -96,8 +92,6 @@ pub extern "C" fn sd_create(source: Option<Source>) -> *mut Router {
     .unwrap_or(ptr::null_mut())
 }
 
-/// # Safety
-/// `router` must be a live handle; `configuration` must be a NUL-terminated UTF-8 JSON string.
 #[no_mangle]
 pub unsafe extern "C" fn sd_configure(
     router: *mut Router,
@@ -121,8 +115,6 @@ pub unsafe extern "C" fn sd_configure(
     })
 }
 
-/// # Safety
-/// `router` must remain valid throughout this call.
 #[no_mangle]
 pub unsafe extern "C" fn sd_levels(
     router: *mut Router,
@@ -149,8 +141,6 @@ pub unsafe extern "C" fn sd_levels(
     }));
 }
 
-/// # Safety
-/// `router` must be a live handle.
 #[no_mangle]
 pub unsafe extern "C" fn sd_status(router: *mut Router) -> *mut c_char {
     guarded(|| {
@@ -162,12 +152,12 @@ pub unsafe extern "C" fn sd_status(router: *mut Router) -> *mut c_char {
             .drain(..)
             .collect();
         let peaks = *router.peaks.lock().map_err(|e| e.to_string())?;
-        Ok(json!({"faults": faults, "peaks": &peaks[..3], "referencePeak": peaks[3], "microphoneInputPeak": peaks[4]}))
+        Ok(
+            json!({"faults": faults, "peaks": &peaks[..3], "referencePeak": peaks[3], "microphoneInputPeak": peaks[4]}),
+        )
     })
 }
 
-/// # Safety
-/// The handle must be destroyed once, with no concurrent callers.
 #[no_mangle]
 pub unsafe extern "C" fn sd_destroy(router: *mut Router) {
     let _ = catch_unwind(AssertUnwindSafe(|| {

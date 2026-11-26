@@ -232,7 +232,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sounddeck-router"
+name = "soundaxa-router"
 version = "0.1.0"
 dependencies = [
  "serde_json",

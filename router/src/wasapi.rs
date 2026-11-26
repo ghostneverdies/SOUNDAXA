@@ -1,4 +1,4 @@
-use crate::{
+﻿use crate::{
     devices::{self, sample_time, Apartment, Capture, CaptureQueue, Faults, Queue},
     wave_format::WaveFormat,
 };
@@ -20,7 +20,6 @@ use windows::{
 };
 
 struct Event(HANDLE);
-// Kernel events support concurrent waits/signals; Arc keeps the handle alive.
 unsafe impl Send for Event {}
 unsafe impl Sync for Event {}
 impl Drop for Event {
@@ -47,8 +46,6 @@ impl Drop for AudioTask {
     }
 }
 
-// COM clients and their services are created, used, stopped and released on
-// one dedicated event-driven worker. No COM interface crosses thread boundaries.
 pub struct Stream {
     event: Arc<Event>,
     stop: Arc<AtomicBool>,
@@ -69,7 +66,7 @@ impl Stream {
         let (ready, receive) = mpsc::sync_channel(1);
         let (signal, cancelled, id) = (event.clone(), stop.clone(), id.to_owned());
         let worker = thread::Builder::new()
-            .name(format!("SoundDeck {path}"))
+            .name(format!("SOUNDAXA {path}"))
             .spawn(move || {
                 let run = || -> Result<()> {
                     unsafe {
@@ -87,7 +84,6 @@ impl Stream {
                             if result == WAIT_FAILED {
                                 return Err(windows::core::Error::from_win32());
                             }
-                            // Drain every packet even after a timeout (loopback can be idle).
                             endpoint.pump()?;
                         }
                         Ok(())
@@ -149,8 +145,6 @@ impl Endpoint {
             } else {
                 0
             };
-        // IAudioClient3 permits the endpoint's minimum supported engine period.
-        // Older endpoints (and loopback) use the standard shared-mode path.
         let low_latency = if !loopback {
             client.cast::<IAudioClient3>().and_then(|client3| {
                 let (mut default, mut fundamental, mut minimum, mut maximum) = (0, 0, 0, 0);
@@ -170,7 +164,6 @@ impl Endpoint {
             )))
         };
         if low_latency.is_err() {
-            // A failed Initialize can leave its client unusable; activate afresh.
             client = device.Activate(CLSCTX_ALL, None)?;
             client.Initialize(
                 AUDCLNT_SHAREMODE_SHARED,
@@ -242,8 +235,6 @@ impl Endpoint {
                     Some(&mut timestamp),
                 )?;
                 if let Ok(mut queue) = queue.lock() {
-                    // Never invent timestamps for AEC. Invalid packets still
-                    // reach the raw microphone FIFO but not the echo timeline.
                     let timed = flags & AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR.0 as u32 == 0;
                     let start = Duration::from_nanos(timestamp.saturating_mul(100));
                     for i in 0..frames as usize {
@@ -285,3 +276,4 @@ impl Drop for Endpoint {
         }
     }
 }
+
