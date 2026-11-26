@@ -45,7 +45,7 @@
             </Style>
             <Style x:Key="ActionButton" TargetType="Button">
                 <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                <Setter Property="Background" Value="#1E1E1E" />
+                <Setter Property="Background" Value="#141414" />
                 <Setter Property="Foreground" Value="#F0F0F0" />
                 <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
@@ -96,7 +96,7 @@
                 BasedOn="{StaticResource ActionButton}"
                 TargetType="Button">
                 <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-                <Setter Property="Foreground" Value="#0A0A0A" />
+                <Setter Property="Foreground" Value="#000000" />
                 <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
             </Style>
             <Style
@@ -104,7 +104,7 @@
                 BasedOn="{StaticResource ActionButton}"
                 TargetType="Button">
                 <Setter Property="Background" Value="{StaticResource DangerBrush}" />
-                <Setter Property="Foreground" Value="#FFF3F1" />
+                <Setter Property="Foreground" Value="#FFFFFF" />
                 <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Style>
@@ -154,7 +154,7 @@
                             <Border
                                 x:Name="Shell"
                                 Padding="13,9"
-                                Background="#141414"
+                                Background="#0B0B0B"
                                 BorderBrush="#2A2A2A"
                                 BorderThickness="1"
                                 CornerRadius="8">
@@ -162,12 +162,12 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Shell" Property="Background" Value="#2E2C27" />
+                                    <Setter TargetName="Shell" Property="Background" Value="#2C2C2C" />
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Shell" Property="Background" Value="#3A2A10" />
-                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#C98F2B" />
-                                    <Setter Property="Foreground" Value="#FFE9BF" />
+                                    <Setter TargetName="Shell" Property="Background" Value="#173326" />
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#3FA56A" />
+                                    <Setter Property="Foreground" Value="#DDF7E8" />
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter TargetName="Shell" Property="Opacity" Value="0.35" />
@@ -189,7 +189,7 @@
                         <ControlTemplate TargetType="Button">
                             <Border
                                 x:Name="Shell"
-                                Background="#141414"
+                                Background="#0B0B0B"
                                 BorderBrush="#2A2A2A"
                                 BorderThickness="1"
                                 CornerRadius="12">
@@ -197,8 +197,8 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Shell" Property="Background" Value="#292723" />
-                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#524E48" />
+                                    <Setter TargetName="Shell" Property="Background" Value="#272727" />
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#4F4F4F" />
                                 </Trigger>
                                 <DataTrigger Binding="{Binding IsCompact}" Value="True">
                                     <Setter TargetName="Shell" Property="CornerRadius" Value="8" />
@@ -218,7 +218,7 @@
             <Style x:Key="SlimProgress" TargetType="ProgressBar">
                 <Setter Property="Height" Value="3" />
                 <Setter Property="Maximum" Value="1" />
-                <Setter Property="Background" Value="#383530" />
+                <Setter Property="Background" Value="#353535" />
                 <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -243,7 +243,7 @@
             </Style>
             <Style x:Key="NavigationTab" TargetType="ToggleButton">
                 <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                <Setter Property="Foreground" Value="#B0ABA2" />
+                <Setter Property="Foreground" Value="#ABABAB" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Padding" Value="16,8" />
                 <Setter Property="Margin" Value="2,0" />
@@ -261,11 +261,11 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Shell" Property="Background" Value="#2D2B27" />
+                                    <Setter TargetName="Shell" Property="Background" Value="#2B2B2B" />
                                 </Trigger>
                                 <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Shell" Property="Background" Value="#3B3833" />
-                                    <Setter Property="Foreground" Value="#FFF1D6" />
+                                    <Setter TargetName="Shell" Property="Background" Value="#383838" />
+                                    <Setter Property="Foreground" Value="#FFFFFF" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -273,12 +273,12 @@
                 </Setter>
             </Style>
             <Style x:Key="TextInput" TargetType="ui:TextBox">
-                <Setter Property="Foreground" Value="#F5F1EA" />
-                <Setter Property="Background" Value="#1F1D1A" />
-                <Setter Property="BorderBrush" Value="#3A3832" />
+                <Setter Property="Foreground" Value="#F1F1F1" />
+                <Setter Property="Background" Value="#131313" />
+                <Setter Property="BorderBrush" Value="#383838" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CaretBrush" Value="#F0F0F0" />
-                <Setter Property="SelectionBrush" Value="#57544C" />
+                <Setter Property="SelectionBrush" Value="#545454" />
                 <Setter Property="Padding" Value="12,0" />
                 <Setter Property="Height" Value="36" />
                 <Setter Property="FontSize" Value="12" />
@@ -298,7 +298,7 @@
                                         x:Name="Hint"
                                         Margin="12,0"
                                         VerticalAlignment="Center"
-                                        Foreground="#98938A"
+                                        Foreground="#939393"
                                         IsHitTestVisible="False"
                                         Text="{TemplateBinding PlaceholderText}"
                                         Visibility="Collapsed" />
@@ -309,7 +309,7 @@
                                     <Setter TargetName="Hint" Property="Visibility" Value="Visible" />
                                 </Trigger>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#625E57" />
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#5E5E5E" />
                                 </Trigger>
                                 <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                     <Setter TargetName="Shell" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
@@ -405,7 +405,7 @@
                                 Grid.Row="1"
                                 Height="4"
                                 Margin="0,3,0,0"
-                                Foreground="{Binding Accent}"
+                                Foreground="{StaticResource SliderFillBrush}"
                                 Style="{StaticResource SlimProgress}"
                                 Value="{Binding Progress, Mode=OneWay}" />
                         </Grid>
@@ -438,9 +438,9 @@
             Title="SOUNDAXA"
             ApplicationTheme="Dark"
             Background="{StaticResource CanvasBrush}"
-            ButtonsForeground="#E7E3DB"
+            ButtonsForeground="#E3E3E3"
             ForceShutdown="False"
-            Foreground="#B2AEA4">
+            Foreground="#AEAEAE">
             <ui:TitleBar.Icon>
                 <ui:ImageIcon Source="pack://application:,,,/SOUNDAXA;component/Assets/SOUNDAXA.ico" />
             </ui:TitleBar.Icon>
@@ -459,24 +459,12 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                    <Image
-                        Width="34"
-                        Height="34"
-                        Margin="0,0,12,0"
-                        Source="pack://application:,,,/SOUNDAXA;component/Assets/SOUNDAXA.ico" />
-                    <TextBlock
-                        FontFamily="{StaticResource DisplayFont}"
-                        FontSize="22"
-                        FontWeight="Bold"
-                        Text="SOUNDAXA" />
-                </StackPanel>
                 <Border
-                    Grid.Column="1"
                     Padding="3"
                     VerticalAlignment="Center"
-                    Background="#1F1D1A"
-                    BorderBrush="#34322D"
+                    HorizontalAlignment="Left"
+                    Background="#131313"
+                    BorderBrush="#323232"
                     BorderThickness="1"
                     CornerRadius="11">
                     <StackPanel Orientation="Horizontal">
@@ -598,7 +586,7 @@
                                     Grid.Column="1"
                                     Width="1"
                                     Margin="0,2,0,8"
-                                    Background="#2E2C27" />
+                                    Background="#2C2C2C" />
                                 <ItemsControl
                                     x:Name="RightPads"
                                     Grid.Column="2"
@@ -668,7 +656,7 @@
                                                     </DockPanel>
                                                     <ProgressBar
                                                         Grid.Row="3"
-                                                        Foreground="{Binding Accent}"
+                                                        Foreground="{StaticResource SliderFillBrush}"
                                                         Style="{StaticResource SlimProgress}"
                                                         Value="{Binding Progress, Mode=OneWay}" />
                                                 </Grid>
@@ -703,7 +691,7 @@
                             Height="68"
                             Margin="0,0,0,20"
                             HorizontalAlignment="Center"
-                            Background="#292723"
+                            Background="#272727"
                             CornerRadius="20">
                             <TextBlock
                                 FontSize="28"
@@ -777,8 +765,8 @@
                     Severity="Warning" />
                 <Border
                     Grid.Row="2"
-                    Background="#0A0A09"
-                    BorderBrush="#312F2B"
+                    Background="#000000"
+                    BorderBrush="#2F2F2F"
                     BorderThickness="1"
                     ClipToBounds="True"
                     CornerRadius="12">
@@ -903,7 +891,7 @@
                                                         Width="30"
                                                         Height="30"
                                                         HorizontalAlignment="Left"
-                                                        Background="#2B2924"
+                                                        Background="#292929"
                                                         CornerRadius="9">
                                                         <TextBlock
                                                             FontSize="13"
@@ -1011,7 +999,7 @@
                 Grid.Row="2"
                 Margin="24,0,24,12"
                 Padding="12,8"
-                Background="#1A1A1A"
+                Background="#101010"
                 BorderBrush="#333333"
                 BorderThickness="1"
                 CornerRadius="8"
@@ -1038,7 +1026,7 @@
             <Border
                 Grid.Row="3"
                 Padding="24,12"
-                Background="#121212"
+                Background="#060606"
                 BorderBrush="{StaticResource LineBrush}"
                 BorderThickness="0,1,0,0">
                 <Grid>
@@ -1201,8 +1189,8 @@
                     Padding="26"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
-                    Background="#21201C"
-                    BorderBrush="#45423C"
+                    Background="#161616"
+                    BorderBrush="#424242"
                     BorderThickness="1"
                     CornerRadius="16">
                     <StackPanel>
@@ -1293,7 +1281,7 @@
                 x:Name="LoopLoading"
                 Grid.RowSpan="4"
                 Panel.ZIndex="1000"
-                Background="#FA131211"
+                Background="#FA000000"
                 Focusable="True"
                 Visibility="Collapsed">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
