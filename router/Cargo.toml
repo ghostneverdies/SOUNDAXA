@@ -1,0 +1,18 @@
+[package]
+name = "sounddeck-router"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "sounddeck_router"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+windows = { version = "=0.61.3", features = ["Win32_Media_Audio", "Win32_Media_KernelStreaming", "Win32_Media_Multimedia", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Threading", "Win32_Security", "Win32_UI_Shell_PropertiesSystem", "Win32_Devices_FunctionDiscovery"] }
+serde_json = "1.0"
+sonora = "=0.2.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "symbols"
