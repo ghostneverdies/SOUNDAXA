@@ -418,32 +418,16 @@ public partial class MainWindow : FluentWindow
     private async void Preferences_Click(object sender, RoutedEventArgs e)
     {
         if (!ready || changingLoop) return;
-        changingLoop = true; scrolling.Reset();
-        var focus = Keyboard.FocusedElement;
-        LoopLoading.Visibility = Visibility.Visible; LoopLoading.Focus();
-        var minimum = Task.Delay(1500);
+        changingLoop = true;
         try
         {
-            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
-            await Task.Delay(32);
-            if (closed) return;
             library.State.LoopAll = LoopAll.IsChecked == true;
             foreach (var pad in visiblePads) pad.SetLoopAll(library.State.LoopAll);
-            SamplePlayback(); QueueSave();
-            await minimum;
-            if (!closed) await Dispatcher.InvokeAsync(() => SoundboardPanel.UpdateLayout(), DispatcherPriority.ContextIdle);
+            SamplePlayback();
+            QueueSave();
         }
         catch (Exception ex) { if (!closed) ShowNotice(ex.Message); }
-        finally
-        {
-            if (!closed)
-            {
-                LoopLoading.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(150)));
-                await Task.Delay(150);
-                if (!closed) { LoopLoading.Visibility = Visibility.Collapsed; if (focus != null) Keyboard.Focus(focus); }
-            }
-            changingLoop = false;
-        }
+        finally { changingLoop = false; }
     }
     private async Task InitializeRouting()
     {
@@ -811,9 +795,9 @@ public sealed class InstantSound : INotifyPropertyChanged
 {
     public string Name { get; set; } = "";
     public string AudioUrl { get; set; } = "";
-    public Brush Accent { get; set; } = new SolidColorBrush(Color.FromRgb(233, 165, 59));
+    public Brush Accent { get; set; } = new SolidColorBrush(Color.FromRgb(240, 240, 240));
     public Brush ActiveBrush { get; } = PlayingBrush();
-    private static Brush PlayingBrush() { var brush = new SolidColorBrush(Color.FromRgb(52, 42, 27)); brush.Freeze(); return brush; }
+    private static Brush PlayingBrush() { var brush = new SolidColorBrush(Color.FromRgb(38, 38, 38)); brush.Freeze(); return brush; }
     private bool saved, saving, playing;
     private double progress;
     public bool IsSaved { get => saved; set { saved = value; Changed(nameof(IsSaved)); Changed(nameof(CanAdd)); Changed(nameof(AddGlyph)); Changed(nameof(AddHint)); } }
@@ -968,12 +952,12 @@ public sealed class RoutingWindow : FluentWindow
         error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)new BrushConverter().ConvertFromString("#F0C8C8")!, Margin = new Thickness(0, 16, 0, 0) }; body.Children.Add(error);
         scroll.Content = body; root.Children.Add(scroll);
 
-        var footer = new Border { Background = (Brush)new BrushConverter().ConvertFromString("#121212")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 14, 24, 14) };
+        var footer = new Border { Background = (Brush)new BrushConverter().ConvertFromString("#060606")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 14, 24, 14) };
         Grid.SetRow(footer, 2);
         var f = new Grid(); f.ColumnDefinitions.Add(new ColumnDefinition()); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         refresh = Btn("Refresh devices"); refresh.HorizontalAlignment = HorizontalAlignment.Left; refresh.Click += async (_, _) => await LoadDevices(true); f.Children.Add(refresh);
         var cancel = Btn("Cancel"); cancel.Margin = new Thickness(12, 0, 8, 0); cancel.Click += (_, _) => Close(); Grid.SetColumn(cancel, 1); f.Children.Add(cancel);
-        apply = Btn("Apply"); apply.Background = (Brush)new BrushConverter().ConvertFromString("#F0F0F0")!; apply.Foreground = (Brush)new BrushConverter().ConvertFromString("#0A0A0A")!; apply.Click += Apply_Click; Grid.SetColumn(apply, 2); f.Children.Add(apply);
+        apply = Btn("Apply"); apply.Background = (Brush)new BrushConverter().ConvertFromString("#F0F0F0")!; apply.Foreground = (Brush)new BrushConverter().ConvertFromString("#000000")!; apply.Click += Apply_Click; Grid.SetColumn(apply, 2); f.Children.Add(apply);
         footer.Child = f; root.Children.Add(footer);
         Content = root;
     }
@@ -993,14 +977,14 @@ public sealed class RoutingWindow : FluentWindow
         style.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#E6E6E6")!));
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 0, 0, 0)));
         var trigger = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
-        trigger.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#EAEAEA")!));
-        trigger.Setters.Add(new Setter(Control.BackgroundProperty, (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!));
+        trigger.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#DDF7E8")!));
+        trigger.Setters.Add(new Setter(Control.BackgroundProperty, (Brush)new BrushConverter().ConvertFromString("#173326")!));
         trigger.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
         style.Triggers.Add(trigger);
         return style;
     }
     private static Grid TwoCol() { var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); return g; }
-    private static Button Btn(string text) => new() { Content = text, FocusVisualStyle = null, Padding = new Thickness(14, 9, 14, 9), Background = (Brush)new BrushConverter().ConvertFromString("#1E1E1E")!, Foreground = (Brush)new BrushConverter().ConvertFromString("#F0F0F0")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!, BorderThickness = new Thickness(1) };
+    private static Button Btn(string text) => new() { Content = text, FocusVisualStyle = null, Padding = new Thickness(14, 9, 14, 9), Background = (Brush)new BrushConverter().ConvertFromString("#141414")!, Foreground = (Brush)new BrushConverter().ConvertFromString("#F0F0F0")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!, BorderThickness = new Thickness(1) };
 
     private static Style MakeSliderStyle()
     {
