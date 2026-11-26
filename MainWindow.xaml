@@ -406,7 +406,7 @@
                                 Grid.Row="1"
                                 Height="4"
                                 Margin="0,3,0,0"
-                                Foreground="#4F8B67"
+                                Foreground="{StaticResource SliderFillBrush}"
                                 Style="{StaticResource SlimProgress}"
                                 Value="{Binding Progress, Mode=OneWay}" />
                         </Grid>
@@ -658,7 +658,7 @@
                                                     </DockPanel>
                                                     <ProgressBar
                                                         Grid.Row="3"
-                                                        Foreground="#4F8B67"
+                                                        Foreground="{StaticResource SliderFillBrush}"
                                                         Style="{StaticResource SlimProgress}"
                                                         Value="{Binding Progress, Mode=OneWay}" />
                                                 </Grid>
@@ -912,7 +912,7 @@
                                                     <ProgressBar
                                                         Grid.Row="2"
                                                         Height="4"
-                                                        Foreground="#4F8B67"
+                                                        Foreground="{StaticResource SliderFillBrush}"
                                                         Style="{StaticResource SlimProgress}"
                                                         Value="{Binding Progress, Mode=OneWay}" />
                                                 </Grid>
