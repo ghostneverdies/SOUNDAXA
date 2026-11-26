@@ -138,7 +138,7 @@ public sealed class PlaybackPosition
 
 public sealed class SoundPad : INotifyPropertyChanged
 {
-    private static readonly string[] Colors = { "#E9A53B", "#E07A5F", "#8FBF9F", "#6BB5B0", "#D8C3A5", "#86A9D4" };
+    private static readonly string[] Colors = { "#E6EDF5", "#B8C7DA", "#9FB1C8", "#D6DEE8", "#C4CEDB", "#8FA4BF" };
     private bool isPlaying;
     private double progress;
     private PlaybackPosition? sample;
@@ -184,7 +184,7 @@ public sealed class SoundPad : INotifyPropertyChanged
         ownLoop = clip.Loop; LoopGlyph = loopAll || ownLoop ? "\uE8EE" : "";
         var color = (Color)ColorConverter.ConvertFromString(Colors[colorIndex % Colors.Length]);
         Accent = new SolidColorBrush(color); Accent.Freeze();
-        ActiveBrush = new SolidColorBrush(Color.FromRgb((byte)(color.R * .13 + 21), (byte)(color.G * .13 + 19), (byte)(color.B * .13 + 16)));
+        ActiveBrush = new SolidColorBrush(Color.FromRgb((byte)(color.R * .13 + 15), (byte)(color.G * .13 + 15), (byte)(color.B * .13 + 15)));
         ActiveBrush.Freeze();
         Width = 166; Height = 128;
     }
