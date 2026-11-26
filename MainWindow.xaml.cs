@@ -55,6 +55,7 @@ public partial class MainWindow : FluentWindow
 
     private bool webReady;
     private bool webInitAttempted;
+    private string? webViewUserData;
 
     public MainWindow()
     {
@@ -82,6 +83,7 @@ public partial class MainWindow : FluentWindow
             AudioRouter.Failed -= RouterFailed;
             AudioRouter.Shutdown();
             try { YouTubeWeb?.Dispose(); } catch { }
+            try { CleanupWebViewUserData(); } catch { }
             try { TrayIcon?.Dispose(); } catch { }
         };
     }
@@ -589,9 +591,8 @@ public partial class MainWindow : FluentWindow
 
             if (YouTubeWeb.CoreWebView2 == null)
             {
-                var userData = Path.Combine(LibraryAudio.DataDirectory, "WebView2");
-                Directory.CreateDirectory(userData);
-                var env = await CoreWebView2Environment.CreateAsync(null, userData);
+                webViewUserData = CreateWebViewUserData();
+                var env = await CoreWebView2Environment.CreateAsync(null, webViewUserData);
                 await YouTubeWeb.EnsureCoreWebView2Async(env);
             }
 
@@ -652,6 +653,27 @@ public partial class MainWindow : FluentWindow
             YouTubeWebStatus.Visibility = Visibility.Visible;
         }
         if (YouTubeWeb != null) YouTubeWeb.Visibility = Visibility.Collapsed;
+    }
+
+    private static string CreateWebViewUserData()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "SOUNDAXA", "WebView2");
+        Directory.CreateDirectory(root);
+        foreach (var dir in Directory.EnumerateDirectories(root))
+        {
+            try { Directory.Delete(dir, true); } catch { }
+        }
+        var path = Path.Combine(root, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+
+    private void CleanupWebViewUserData()
+    {
+        var path = webViewUserData;
+        webViewUserData = null;
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try { if (Directory.Exists(path)) Directory.Delete(path, true); } catch { }
     }
     private void YouTubeWeb_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
