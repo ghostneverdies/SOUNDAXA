@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -755,14 +755,14 @@ public partial class MainWindow : FluentWindow
         { library.Stop("myinstants-preview"); myinstantsSoundUrl = ""; SamplePlayback(); return; }
         library.Stop("myinstants-preview"); myinstantsSoundUrl = sound.AudioUrl; myinstantsSoundTitle = sound.Name;
         var source = myinstantsPlayback = CancellationTokenSource.CreateLinkedTokenSource(instantsLifetime.Token);
-        MyinstantsStatus.Text = "Loading sound Â· " + sound.Name; SamplePlayback();
+        MyinstantsStatus.Text = "Loading sound Â" + sound.Name; SamplePlayback();
         try
         {
             var token = source.Token;
             var path = await Task.Run(() => MyinstantsCatalog.Download(sound.AudioUrl, token));
             source.Token.ThrowIfCancellationRequested(); if (closed) return;
             library.Index.Recognize(sound.AudioUrl, path); RefreshSavedInstants();
-            instantCursor.Reset(); library.Preview(path); SamplePlayback(); MyinstantsStatus.Text = "Playing Â· " + sound.Name;
+            instantCursor.Reset(); library.Preview(path); SamplePlayback(); MyinstantsStatus.Text = "Playing Â" + sound.Name;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!closed && ReferenceEquals(myinstantsPlayback, source)) ShowNotice("Could not play sound: " + ex.Message); }
@@ -779,7 +779,7 @@ public partial class MainWindow : FluentWindow
             if (closed) return;
             if (!library.Index.Recognize(sound.AudioUrl, path))
             { await library.Import(library.Offline, path, sound.Name, sound.AudioUrl); if (closed) return; library.Save(); RefreshLibrary(); }
-            RefreshSavedInstants(); MyinstantsStatus.Text = "Saved offline Â· " + sound.Name;
+            RefreshSavedInstants(); MyinstantsStatus.Text = "Saved offline Â" + sound.Name;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!closed) ShowNotice("Could not save sound: " + ex.Message); }
@@ -789,7 +789,7 @@ public partial class MainWindow : FluentWindow
     private void UpdateMyinstantsPlayback(PlaybackPosition? playback)
     {
         var playing = playback != null;
-        if (playing != myinstantsSoundActive && !playing && myinstantsPlayback == null) MyinstantsStatus.Text = "Stopped Â· " + myinstantsSoundTitle;
+        if (playing != myinstantsSoundActive && !playing && myinstantsPlayback == null) MyinstantsStatus.Text = "Stopped Â" + myinstantsSoundTitle;
         myinstantsSoundActive = playing;
         foreach (var sound in instantSounds) sound.IsPlaying = playing && sound.AudioUrl == myinstantsSoundUrl;
         if (playback == null) instantCursor.Reset();

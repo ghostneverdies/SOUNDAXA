@@ -22,54 +22,36 @@
             <SolidColorBrush x:Key="AccentSoftBrush" Color="#2A313C" />
 
             <Style x:Key="VolumeSlider" TargetType="Slider">
-                <Setter Property="Foreground" Value="#D5DCE6" />
-                <Setter Property="Background" Value="#353B45" />
+                <Setter Property="Foreground" Value="#DCE3EC" />
+                <Setter Property="Background" Value="#3A414D" />
                 <Setter Property="Height" Value="28" />
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="IsMoveToPointEnabled" Value="True" />
+                <Setter Property="Focusable" Value="False" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Slider">
-                            <Grid
-                                Height="{TemplateBinding Height}"
-                                VerticalAlignment="Center"
-                                SnapsToDevicePixels="True">
-                                <Border
-                                    x:Name="TrackBackground"
-                                    Height="4"
-                                    Margin="7,0"
-                                    VerticalAlignment="Center"
-                                    Background="{TemplateBinding Background}"
-                                    CornerRadius="2" />
-                                <Track
-                                    x:Name="PART_Track"
-                                    Margin="7,0"
-                                    VerticalAlignment="Center">
+                            <Grid Height="{TemplateBinding Height}" SnapsToDevicePixels="True">
+                                <Border Height="4" Margin="7,0" VerticalAlignment="Center"
+                                        Background="{TemplateBinding Background}" CornerRadius="2" />
+                                <Track x:Name="PART_Track" Margin="7,0" VerticalAlignment="Center"
+                                       Maximum="{TemplateBinding Maximum}" Minimum="{TemplateBinding Minimum}"
+                                       Value="{TemplateBinding Value}" IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
                                     <Track.DecreaseRepeatButton>
-                                        <RepeatButton
-                                            Command="{x:Static Slider.DecreaseLarge}"
-                                            Focusable="False"
-                                            IsTabStop="False"
-                                            OverridesDefaultStyle="True">
+                                        <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False" IsTabStop="False" OverridesDefaultStyle="True">
                                             <RepeatButton.Template>
                                                 <ControlTemplate TargetType="RepeatButton">
-                                                    <Border Height="28" Background="Transparent">
-                                                        <Border
-                                                            Height="4"
-                                                            VerticalAlignment="Center"
-                                                            Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"
-                                                            CornerRadius="2" />
-                                                    </Border>
+                                                    <Grid Height="28" Background="Transparent" SnapsToDevicePixels="True">
+                                                        <Border Height="4" VerticalAlignment="Center" CornerRadius="2"
+                                                                HorizontalAlignment="Stretch"
+                                                                Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}" />
+                                                    </Grid>
                                                 </ControlTemplate>
                                             </RepeatButton.Template>
                                         </RepeatButton>
                                     </Track.DecreaseRepeatButton>
                                     <Track.IncreaseRepeatButton>
-                                        <RepeatButton
-                                            Command="{x:Static Slider.IncreaseLarge}"
-                                            Focusable="False"
-                                            IsTabStop="False"
-                                            OverridesDefaultStyle="True">
+                                        <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Focusable="False" IsTabStop="False" OverridesDefaultStyle="True">
                                             <RepeatButton.Template>
                                                 <ControlTemplate TargetType="RepeatButton">
                                                     <Border Height="28" Background="Transparent" />
@@ -78,17 +60,12 @@
                                         </RepeatButton>
                                     </Track.IncreaseRepeatButton>
                                     <Track.Thumb>
-                                        <Thumb
-                                            Width="14"
-                                            Height="14"
-                                            Focusable="False"
-                                            OverridesDefaultStyle="True">
+                                        <Thumb Width="14" Height="14" Focusable="False" OverridesDefaultStyle="True">
                                             <Thumb.Template>
                                                 <ControlTemplate TargetType="Thumb">
-                                                    <Ellipse
-                                                        Fill="#F4F8FC"
-                                                        Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"
-                                                        StrokeThickness="2" />
+                                                    <Ellipse Fill="#F4F8FC"
+                                                             Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"
+                                                             StrokeThickness="2" />
                                                 </ControlTemplate>
                                             </Thumb.Template>
                                         </Thumb>
