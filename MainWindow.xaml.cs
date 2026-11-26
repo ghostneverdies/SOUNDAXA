@@ -949,7 +949,7 @@ public sealed class RoutingWindow : FluentWindow
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(32) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var title = new Wpf.Ui.Controls.TitleBar { Title = "Audio settings", ShowMinimize = false, ShowMaximize = false, ForceShutdown = false, Background = (Brush)Application.Current.Resources["CanvasBrush"], Foreground = (Brush)new BrushConverter().ConvertFromString("#A8A8A8")!, ButtonsForeground = (Brush)new BrushConverter().ConvertFromString("#E6E6E6")! };
+        var title = new Wpf.Ui.Controls.TitleBar { Title = "Audio settings", ShowMinimize = false, ShowMaximize = false, ForceShutdown = false, Background = (Brush)Application.Current.Resources["CanvasBrush"], Foreground = (Brush)new BrushConverter().ConvertFromString("#A5AFBD")!, ButtonsForeground = (Brush)new BrushConverter().ConvertFromString("#DCE4EF")! };
         Grid.SetRow(title, 0); root.Children.Add(title);
 
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
@@ -964,31 +964,31 @@ public sealed class RoutingWindow : FluentWindow
         micRow.Children.Add(Label("Microphone level", 0)); micLabel = new TextBlock { Text = $"{Math.Round(settings.MicrophoneVolume * 100)}%" }; Grid.SetColumn(micLabel, 1); micRow.Children.Add(micLabel); body.Children.Add(micRow);
         micVolume = new Slider { Minimum = 0, Maximum = 200, Value = settings.MicrophoneVolume * 100, SmallChange = 1, LargeChange = 10, Margin = new Thickness(0, 8, 0, 0), Style = MakeSliderStyle() };
         micVolume.ValueChanged += (_, e) => micLabel.Text = $"{Math.Round(e.NewValue)}%"; body.Children.Add(micVolume);
-        meter = new ProgressBar { Minimum = 0, Maximum = 1, Height = 3, Margin = new Thickness(0, 8, 0, 12), Foreground = (Brush)new BrushConverter().ConvertFromString("#D0D0D0")!, Background = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")! }; body.Children.Add(meter);
+        meter = new ProgressBar { Minimum = 0, Maximum = 1, Height = 3, Margin = new Thickness(0, 8, 0, 12), Foreground = (Brush)new BrushConverter().ConvertFromString("#BFC9D6")!, Background = (Brush)new BrushConverter().ConvertFromString("#2B303A")! }; body.Children.Add(meter);
 
         var cbStyle = EnabledCheckBoxStyle();
         micEnabled = Cb("Enable microphone", settings.MicrophoneEnabled, cbStyle); micEnabled.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(micEnabled);
         var g1 = TwoCol(); hearSounds = Cb("Hear soundboards", settings.HearSounds, cbStyle); hearMic = Cb("Hear microphone", settings.HearMicrophone, cbStyle); Grid.SetColumn(hearMic, 1); g1.Children.Add(hearSounds); g1.Children.Add(hearMic); g1.Margin = new Thickness(0, 14, 0, 0); body.Children.Add(g1);
         body.Children.Add(new TextBlock { Text = "Microphone processing", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 22, 0, 0) });
         var g2 = TwoCol(); noise = Cb("Noise cancellation", settings.NoiseCancellation, cbStyle); echo = Cb("Echo cancellation", settings.EchoCancellation, cbStyle); Grid.SetColumn(echo, 1); g2.Children.Add(noise); g2.Children.Add(echo); g2.Margin = new Thickness(0, 14, 0, 0); body.Children.Add(g2);
-        error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)new BrushConverter().ConvertFromString("#F0C8C8")!, Margin = new Thickness(0, 16, 0, 0) }; body.Children.Add(error);
+        error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)new BrushConverter().ConvertFromString("#F1BC9C")!, Margin = new Thickness(0, 16, 0, 0) }; body.Children.Add(error);
         scroll.Content = body; root.Children.Add(scroll);
 
-        var footer = new Border { Background = (Brush)new BrushConverter().ConvertFromString("#060606")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 14, 24, 14) };
+        var footer = new Border { Background = (Brush)new BrushConverter().ConvertFromString("#060606")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2B303A")!, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 14, 24, 14) };
         Grid.SetRow(footer, 2);
         var f = new Grid(); f.ColumnDefinitions.Add(new ColumnDefinition()); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         refresh = Btn("Refresh devices"); refresh.HorizontalAlignment = HorizontalAlignment.Left; refresh.Click += async (_, _) => await LoadDevices(true); f.Children.Add(refresh);
         var cancel = Btn("Cancel"); cancel.Margin = new Thickness(12, 0, 8, 0); cancel.Click += (_, _) => Close(); Grid.SetColumn(cancel, 1); f.Children.Add(cancel);
-        apply = Btn("Apply"); apply.Background = (Brush)new BrushConverter().ConvertFromString("#F0F0F0")!; apply.Foreground = (Brush)new BrushConverter().ConvertFromString("#000000")!; apply.Click += Apply_Click; Grid.SetColumn(apply, 2); f.Children.Add(apply);
+        apply = Btn("Apply"); apply.Background = (Brush)new BrushConverter().ConvertFromString("#E6EDF5")!; apply.Foreground = (Brush)new BrushConverter().ConvertFromString("#000000")!; apply.Click += Apply_Click; Grid.SetColumn(apply, 2); f.Children.Add(apply);
         footer.Child = f; root.Children.Add(footer);
         Content = root;
     }
 
-    private static TextBlock Label(string text, double top = 0) => new() { Text = text, Foreground = (Brush)new BrushConverter().ConvertFromString("#A0A0A0")!, FontSize = 12, Margin = new Thickness(0, top, 0, 7) };
+    private static TextBlock Label(string text, double top = 0) => new() { Text = text, Foreground = (Brush)new BrushConverter().ConvertFromString("#919AA9")!, FontSize = 12, Margin = new Thickness(0, top, 0, 7) };
     private static ComboBox Combo() => new() { DisplayMemberPath = "Name", SelectedValuePath = "Id", MinHeight = 36 };
     private static CheckBox Cb(string text, bool isChecked, Style? style = null)
     {
-        var cb = new CheckBox { Content = text, IsChecked = isChecked, Foreground = (Brush)new BrushConverter().ConvertFromString("#E6E6E6")! };
+        var cb = new CheckBox { Content = text, IsChecked = isChecked, Foreground = (Brush)new BrushConverter().ConvertFromString("#DCE4EF")! };
         if (style != null) cb.Style = style;
         return cb;
     }
@@ -996,7 +996,7 @@ public sealed class RoutingWindow : FluentWindow
     private static Style EnabledCheckBoxStyle()
     {
         var style = new Style(typeof(CheckBox));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#E6E6E6")!));
+        style.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#DCE4EF")!));
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 0, 0, 0)));
         var trigger = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
         trigger.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#DDF7E8")!));
@@ -1006,7 +1006,7 @@ public sealed class RoutingWindow : FluentWindow
         return style;
     }
     private static Grid TwoCol() { var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); return g; }
-    private static Button Btn(string text) => new() { Content = text, FocusVisualStyle = null, Padding = new Thickness(14, 9, 14, 9), Background = (Brush)new BrushConverter().ConvertFromString("#141414")!, Foreground = (Brush)new BrushConverter().ConvertFromString("#F0F0F0")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!, BorderThickness = new Thickness(1) };
+    private static Button Btn(string text) => new() { Content = text, FocusVisualStyle = null, Padding = new Thickness(14, 9, 14, 9), Background = (Brush)new BrushConverter().ConvertFromString("#191C22")!, Foreground = (Brush)new BrushConverter().ConvertFromString("#E6EDF5")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2B303A")!, BorderThickness = new Thickness(1) };
 
     private static Style MakeSliderStyle()
     {
