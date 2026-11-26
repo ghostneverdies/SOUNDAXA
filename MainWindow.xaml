@@ -1,4 +1,4 @@
-<ui:FluentWindow
+﻿<ui:FluentWindow
     x:Class="SOUNDAXA.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -73,7 +73,7 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Shell" Property="Opacity" Value=".97" />
+                                    <Setter TargetName="Shell" Property="Opacity" Value=".98" />
                                 </Trigger>
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter TargetName="Shell" Property="RenderTransform">
@@ -742,7 +742,7 @@
                         Margin="0,0,8,0"
                         Padding="10,7"
                         Click="YouTubeBack_Click"
-                        Content="← Back"
+                        Content="â† Back"
                         Style="{StaticResource ActionButton}" />
                     <Button
                         Margin="0,0,8,0"
