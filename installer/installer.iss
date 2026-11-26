@@ -19,6 +19,7 @@ AppPublisher={#AppPublisher}
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+LicenseFile=terms.txt
 OutputDir=..\artifacts
 OutputBaseFilename=SOUNDAXA-Setup-{#AppVersion}
 Compression=lzma
