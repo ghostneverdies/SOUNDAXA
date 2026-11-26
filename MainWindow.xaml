@@ -446,7 +446,7 @@
             </ui:TitleBar.Icon>
         </ui:TitleBar>
 
-        <Grid Grid.Row="1">
+        <Grid x:Name="MainContent" Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -1281,9 +1281,17 @@
                 x:Name="LoopLoading"
                 Grid.RowSpan="4"
                 Panel.ZIndex="1000"
-                Background="#FA000000"
                 Focusable="True"
                 Visibility="Collapsed">
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <VisualBrush Visual="{Binding ElementName=MainContent}" Stretch="None" AlignmentX="Left" AlignmentY="Top" />
+                    </Rectangle.Fill>
+                    <Rectangle.Effect>
+                        <BlurEffect Radius="18" />
+                    </Rectangle.Effect>
+                </Rectangle>
+                <Border Background="#55000000" />
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <ui:ProgressRing
                         Width="36"
