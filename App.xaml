@@ -14,16 +14,20 @@
             <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI Variable, Segoe UI</FontFamily>
             <FontFamily x:Key="CaptionFont">Segoe UI Variable Small, Segoe UI Variable, Segoe UI</FontFamily>
             <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI Variable, Segoe UI</FontFamily>
-            <SolidColorBrush x:Key="CanvasBrush" Color="#101216" />
-            <SolidColorBrush x:Key="SurfaceBrush" Color="#191C22" />
-            <SolidColorBrush x:Key="LineBrush" Color="#2B303A" />
-            <SolidColorBrush x:Key="MutedBrush" Color="#919AA9" />
-            <SolidColorBrush x:Key="AccentBrush" Color="#E6EDF5" />
-            <SolidColorBrush x:Key="AccentSoftBrush" Color="#2A313C" />
+            <SolidColorBrush x:Key="CanvasBrush" Color="#0A0A0A" />
+            <SolidColorBrush x:Key="SurfaceBrush" Color="#141414" />
+            <SolidColorBrush x:Key="LineBrush" Color="#2A2A2A" />
+            <SolidColorBrush x:Key="MutedBrush" Color="#A0A0A0" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#F0F0F0" />
+            <SolidColorBrush x:Key="DangerBrush" Color="#D9453B" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#F0F0F0" />
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#DADADA" />
+            <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#C4C4C4" />
+            <SolidColorBrush x:Key="AccentSoftBrush" Color="#2A2A2A" />
 
             <Style x:Key="VolumeSlider" TargetType="Slider">
-                <Setter Property="Foreground" Value="#DCE3EC" />
-                <Setter Property="Background" Value="#3A414D" />
+                <Setter Property="Foreground" Value="#F0F0F0" />
+                <Setter Property="Background" Value="#3A3A3A" />
                 <Setter Property="Height" Value="28" />
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="IsMoveToPointEnabled" Value="True" />
@@ -63,8 +67,8 @@
                                         <Thumb Width="14" Height="14" Focusable="False" OverridesDefaultStyle="True">
                                             <Thumb.Template>
                                                 <ControlTemplate TargetType="Thumb">
-                                                    <Ellipse Fill="#F4F8FC"
-                                                             Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}"
+                                                    <Ellipse Fill="#FBF7F1"
+                                                             Stroke="{StaticResource AccentBrush}"
                                                              StrokeThickness="2" />
                                                 </ControlTemplate>
                                             </Thumb.Template>

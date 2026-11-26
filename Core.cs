@@ -104,7 +104,7 @@ public sealed class LibraryState
 {
     public List<Board> Boards { get; set; } = new();
     public string SelectedBoard { get; set; } = "";
-    public float Volume { get; set; } = 0.8f;
+    public float Volume { get; set; } = 1f;
     public bool Compact { get; set; } = true;
     public bool LoopAll { get; set; }
     public RoutingSettings Audio { get; set; } = new();
@@ -138,7 +138,7 @@ public sealed class PlaybackPosition
 
 public sealed class SoundPad : INotifyPropertyChanged
 {
-    private static readonly string[] Colors = { "#E6EDF5", "#B8C7DA", "#9FB1C8", "#D6DEE8", "#C4CEDB", "#AEBACB" };
+    private static readonly string[] Colors = { "#E9A53B", "#E07A5F", "#8FBF9F", "#6BB5B0", "#D8C3A5", "#86A9D4" };
     private bool isPlaying;
     private double progress;
     private PlaybackPosition? sample;
@@ -184,7 +184,7 @@ public sealed class SoundPad : INotifyPropertyChanged
         ownLoop = clip.Loop; LoopGlyph = loopAll || ownLoop ? "\uE8EE" : "";
         var color = (Color)ColorConverter.ConvertFromString(Colors[colorIndex % Colors.Length]);
         Accent = new SolidColorBrush(color); Accent.Freeze();
-        ActiveBrush = new SolidColorBrush(Color.FromRgb((byte)(color.R * .13 + 15), (byte)(color.G * .13 + 17), (byte)(color.B * .13 + 20)));
+        ActiveBrush = new SolidColorBrush(Color.FromRgb((byte)(color.R * .13 + 21), (byte)(color.G * .13 + 19), (byte)(color.B * .13 + 16)));
         ActiveBrush.Freeze();
         Width = 166; Height = 128;
     }
@@ -217,7 +217,7 @@ public sealed class SoundPad : INotifyPropertyChanged
 
     public static string Time(double seconds)
     {
-        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) return "â€”";
+        if (double.IsNaN(seconds) || double.IsInfinity(seconds) || seconds < 0) return "—";
         var time = TimeSpan.FromSeconds(Math.Min(seconds, TimeSpan.MaxValue.TotalSeconds / 2));
         return time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{(int)time.TotalMinutes}:{time.Seconds:00}";
     }
@@ -571,7 +571,7 @@ public sealed class RoutingSettings
     public string BroadcastDevice { get; set; } = "";
     public string ListeningDevice { get; set; } = "";
     public string MicrophoneDevice { get; set; } = "";
-    public float ListeningVolume { get; set; } = .8f;
+    public float ListeningVolume { get; set; } = 1f;
     public float MicrophoneVolume { get; set; } = 1;
     public bool MicrophoneEnabled { get; set; }
     public bool HearSounds { get; set; } = true;

@@ -160,6 +160,7 @@ public partial class MainWindow : FluentWindow
             }
         }
         Pads.ItemsSource = visiblePads;
+        CompactDivider.Visibility = visiblePads.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         var split = (visiblePads.Count + 1) / 2;
         LeftPads.ItemsSource = visiblePads.Take(split).ToList();
         RightPads.ItemsSource = visiblePads.Skip(split).ToList();
@@ -302,7 +303,7 @@ public partial class MainWindow : FluentWindow
             for (var i = 0; i < files.Length; i++)
             {
                 if (closed) return;
-                SoundCount.Text = $"Importing {i + 1} of {files.Length}â€¦";
+                SoundCount.Text = $"Importing {i + 1} of {files.Length}…";
                 try { await library.Import(board, files[i]); }
                 catch (Exception ex) { errors.Add(Path.GetFileName(files[i]) + ": " + ex.Message); }
                 if (!closed) Save();
@@ -448,7 +449,7 @@ public partial class MainWindow : FluentWindow
     {
         library.State.Audio ??= new RoutingSettings();
         var settings = library.State.Audio;
-        settings.ListeningVolume = ValidGain(settings.ListeningVolume, .8f);
+        settings.ListeningVolume = ValidGain(settings.ListeningVolume, 1f);
         settings.MicrophoneVolume = ValidGain(settings.MicrophoneVolume, 1);
         routingBusy = true; SetRoutingControls();
         try
@@ -506,7 +507,7 @@ public partial class MainWindow : FluentWindow
         HearMicToggle.IsChecked = settings.HearMicrophone;
         HearMicToggle.IsEnabled = settings.MicrophoneEnabled && !routingBusy;
         MicrophoneToggle.IsEnabled = HearSoundsToggle.IsEnabled = AudioSettingsButton.IsEnabled = !routingBusy;
-        RoutingStatus.Text = routingBusy ? "Connecting audioâ€¦" : broadcastConnected ? "VB-CABLE connected" : "Broadcast unavailable";
+        RoutingStatus.Text = routingBusy ? "Connecting audio…" : broadcastConnected ? "VB-CABLE connected" : "Broadcast unavailable";
         routingControls = false;
     }
     private async void RoutingToggle_Click(object sender, RoutedEventArgs e)
@@ -705,8 +706,8 @@ public partial class MainWindow : FluentWindow
         var source = myinstantsSearch = CancellationTokenSource.CreateLinkedTokenSource(instantsLifetime.Token);
         loadingMyinstants = true; MyinstantsLoading.Visibility = Visibility.Visible;
         MyinstantsEmpty.Visibility = instantSounds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        MyinstantsEmptyTitle.Text = "Finding soundsâ€¦"; MyinstantsEmptyDetail.Visibility = Visibility.Collapsed;
-        MyinstantsStatus.Text = "Fetching soundsâ€¦";
+        MyinstantsEmptyTitle.Text = "Finding sounds…"; MyinstantsEmptyDetail.Visibility = Visibility.Collapsed;
+        MyinstantsStatus.Text = "Fetching sounds…";
         try
         {
             var section = MyinstantsSection.SelectedIndex; var query = instantQuery; var number = instantsPage; var token = source.Token;
@@ -728,8 +729,8 @@ public partial class MainWindow : FluentWindow
         {
             if (!closed && version == instantsVersion)
             {
-                MyinstantsStatus.Text = "Couldnâ€™t load sounds";
-                MyinstantsEmptyTitle.Text = "Myinstants couldnâ€™t load"; MyinstantsEmptyDetail.Text = ex.Message; MyinstantsEmptyDetail.Visibility = Visibility.Visible; moreInstants = false;
+                MyinstantsStatus.Text = "Couldn’t load sounds";
+                MyinstantsEmptyTitle.Text = "Myinstants couldn’t load"; MyinstantsEmptyDetail.Text = ex.Message; MyinstantsEmptyDetail.Visibility = Visibility.Visible; moreInstants = false;
             }
         }
         finally
@@ -755,14 +756,14 @@ public partial class MainWindow : FluentWindow
         { library.Stop("myinstants-preview"); myinstantsSoundUrl = ""; SamplePlayback(); return; }
         library.Stop("myinstants-preview"); myinstantsSoundUrl = sound.AudioUrl; myinstantsSoundTitle = sound.Name;
         var source = myinstantsPlayback = CancellationTokenSource.CreateLinkedTokenSource(instantsLifetime.Token);
-        MyinstantsStatus.Text = "Loading sound Â" + sound.Name; SamplePlayback();
+        MyinstantsStatus.Text = "Loading sound " + sound.Name; SamplePlayback();
         try
         {
             var token = source.Token;
             var path = await Task.Run(() => MyinstantsCatalog.Download(sound.AudioUrl, token));
             source.Token.ThrowIfCancellationRequested(); if (closed) return;
             library.Index.Recognize(sound.AudioUrl, path); RefreshSavedInstants();
-            instantCursor.Reset(); library.Preview(path); SamplePlayback(); MyinstantsStatus.Text = "Playing Â" + sound.Name;
+            instantCursor.Reset(); library.Preview(path); SamplePlayback(); MyinstantsStatus.Text = "Playing " + sound.Name;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!closed && ReferenceEquals(myinstantsPlayback, source)) ShowNotice("Could not play sound: " + ex.Message); }
@@ -779,7 +780,7 @@ public partial class MainWindow : FluentWindow
             if (closed) return;
             if (!library.Index.Recognize(sound.AudioUrl, path))
             { await library.Import(library.Offline, path, sound.Name, sound.AudioUrl); if (closed) return; library.Save(); RefreshLibrary(); }
-            RefreshSavedInstants(); MyinstantsStatus.Text = "Saved offline Â" + sound.Name;
+            RefreshSavedInstants(); MyinstantsStatus.Text = "Saved offline " + sound.Name;
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!closed) ShowNotice("Could not save sound: " + ex.Message); }
@@ -789,7 +790,7 @@ public partial class MainWindow : FluentWindow
     private void UpdateMyinstantsPlayback(PlaybackPosition? playback)
     {
         var playing = playback != null;
-        if (playing != myinstantsSoundActive && !playing && myinstantsPlayback == null) MyinstantsStatus.Text = "Stopped Â" + myinstantsSoundTitle;
+        if (playing != myinstantsSoundActive && !playing && myinstantsPlayback == null) MyinstantsStatus.Text = "Stopped " + myinstantsSoundTitle;
         myinstantsSoundActive = playing;
         foreach (var sound in instantSounds) sound.IsPlaying = playing && sound.AudioUrl == myinstantsSoundUrl;
         if (playback == null) instantCursor.Reset();
@@ -810,9 +811,9 @@ public sealed class InstantSound : INotifyPropertyChanged
 {
     public string Name { get; set; } = "";
     public string AudioUrl { get; set; } = "";
-    public Brush Accent { get; set; } = new SolidColorBrush(Color.FromRgb(230, 237, 245));
+    public Brush Accent { get; set; } = new SolidColorBrush(Color.FromRgb(233, 165, 59));
     public Brush ActiveBrush { get; } = PlayingBrush();
-    private static Brush PlayingBrush() { var brush = new SolidColorBrush(Color.FromRgb(42, 49, 60)); brush.Freeze(); return brush; }
+    private static Brush PlayingBrush() { var brush = new SolidColorBrush(Color.FromRgb(52, 42, 27)); brush.Freeze(); return brush; }
     private bool saved, saving, playing;
     private double progress;
     public bool IsSaved { get => saved; set { saved = value; Changed(nameof(IsSaved)); Changed(nameof(CanAdd)); Changed(nameof(AddGlyph)); Changed(nameof(AddHint)); } }
@@ -821,7 +822,7 @@ public sealed class InstantSound : INotifyPropertyChanged
     public double Progress { get => progress; set { if (Math.Abs(progress - value) < .00001) return; progress = value; Changed(nameof(Progress)); } }
     public string PlayGlyph => playing ? "\uE71A" : "\uE768";
     public string AddGlyph => saving ? "\uE895" : saved ? "\uE73E" : "\uE710";
-    public string AddHint => saving ? "Downloadingâ€¦" : saved ? "Saved in offline library" : "Download to offline library";
+    public string AddHint => saving ? "Downloading…" : saved ? "Saved in offline library" : "Download to offline library";
     public bool CanAdd => !saved && !saving;
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Changed(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -942,7 +943,7 @@ public sealed class RoutingWindow : FluentWindow
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(32) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var title = new Wpf.Ui.Controls.TitleBar { Title = "Audio settings", ShowMinimize = false, ShowMaximize = false, ForceShutdown = false, Background = (Brush)Application.Current.Resources["CanvasBrush"], Foreground = (Brush)new BrushConverter().ConvertFromString("#A5AFBD")!, ButtonsForeground = (Brush)new BrushConverter().ConvertFromString("#DCE4EF")! };
+        var title = new Wpf.Ui.Controls.TitleBar { Title = "Audio settings", ShowMinimize = false, ShowMaximize = false, ForceShutdown = false, Background = (Brush)Application.Current.Resources["CanvasBrush"], Foreground = (Brush)new BrushConverter().ConvertFromString("#A8A8A8")!, ButtonsForeground = (Brush)new BrushConverter().ConvertFromString("#E6E6E6")! };
         Grid.SetRow(title, 0); root.Children.Add(title);
 
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
@@ -957,31 +958,31 @@ public sealed class RoutingWindow : FluentWindow
         micRow.Children.Add(Label("Microphone level", 0)); micLabel = new TextBlock { Text = $"{Math.Round(settings.MicrophoneVolume * 100)}%" }; Grid.SetColumn(micLabel, 1); micRow.Children.Add(micLabel); body.Children.Add(micRow);
         micVolume = new Slider { Minimum = 0, Maximum = 200, Value = settings.MicrophoneVolume * 100, SmallChange = 1, LargeChange = 10, Margin = new Thickness(0, 8, 0, 0), Style = MakeSliderStyle() };
         micVolume.ValueChanged += (_, e) => micLabel.Text = $"{Math.Round(e.NewValue)}%"; body.Children.Add(micVolume);
-        meter = new ProgressBar { Minimum = 0, Maximum = 1, Height = 3, Margin = new Thickness(0, 8, 0, 12), Foreground = (Brush)new BrushConverter().ConvertFromString("#BFC9D6")!, Background = (Brush)new BrushConverter().ConvertFromString("#2B303A")! }; body.Children.Add(meter);
+        meter = new ProgressBar { Minimum = 0, Maximum = 1, Height = 3, Margin = new Thickness(0, 8, 0, 12), Foreground = (Brush)new BrushConverter().ConvertFromString("#D0D0D0")!, Background = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")! }; body.Children.Add(meter);
 
         var cbStyle = EnabledCheckBoxStyle();
         micEnabled = Cb("Enable microphone", settings.MicrophoneEnabled, cbStyle); micEnabled.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(micEnabled);
         var g1 = TwoCol(); hearSounds = Cb("Hear soundboards", settings.HearSounds, cbStyle); hearMic = Cb("Hear microphone", settings.HearMicrophone, cbStyle); Grid.SetColumn(hearMic, 1); g1.Children.Add(hearSounds); g1.Children.Add(hearMic); g1.Margin = new Thickness(0, 14, 0, 0); body.Children.Add(g1);
         body.Children.Add(new TextBlock { Text = "Microphone processing", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 22, 0, 0) });
         var g2 = TwoCol(); noise = Cb("Noise cancellation", settings.NoiseCancellation, cbStyle); echo = Cb("Echo cancellation", settings.EchoCancellation, cbStyle); Grid.SetColumn(echo, 1); g2.Children.Add(noise); g2.Children.Add(echo); g2.Margin = new Thickness(0, 14, 0, 0); body.Children.Add(g2);
-        error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)new BrushConverter().ConvertFromString("#F1BC9C")!, Margin = new Thickness(0, 16, 0, 0) }; body.Children.Add(error);
+        error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)new BrushConverter().ConvertFromString("#F0C8C8")!, Margin = new Thickness(0, 16, 0, 0) }; body.Children.Add(error);
         scroll.Content = body; root.Children.Add(scroll);
 
-        var footer = new Border { Background = (Brush)new BrushConverter().ConvertFromString("#15181D")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2B303A")!, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 14, 24, 14) };
+        var footer = new Border { Background = (Brush)new BrushConverter().ConvertFromString("#121212")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 14, 24, 14) };
         Grid.SetRow(footer, 2);
         var f = new Grid(); f.ColumnDefinitions.Add(new ColumnDefinition()); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         refresh = Btn("Refresh devices"); refresh.HorizontalAlignment = HorizontalAlignment.Left; refresh.Click += async (_, _) => await LoadDevices(true); f.Children.Add(refresh);
         var cancel = Btn("Cancel"); cancel.Margin = new Thickness(12, 0, 8, 0); cancel.Click += (_, _) => Close(); Grid.SetColumn(cancel, 1); f.Children.Add(cancel);
-        apply = Btn("Apply"); apply.Background = (Brush)new BrushConverter().ConvertFromString("#E6EDF5")!; apply.Foreground = (Brush)new BrushConverter().ConvertFromString("#101216")!; apply.Click += Apply_Click; Grid.SetColumn(apply, 2); f.Children.Add(apply);
+        apply = Btn("Apply"); apply.Background = (Brush)new BrushConverter().ConvertFromString("#F0F0F0")!; apply.Foreground = (Brush)new BrushConverter().ConvertFromString("#0A0A0A")!; apply.Click += Apply_Click; Grid.SetColumn(apply, 2); f.Children.Add(apply);
         footer.Child = f; root.Children.Add(footer);
         Content = root;
     }
 
-    private static TextBlock Label(string text, double top = 0) => new() { Text = text, Foreground = (Brush)new BrushConverter().ConvertFromString("#919AA9")!, FontSize = 12, Margin = new Thickness(0, top, 0, 7) };
+    private static TextBlock Label(string text, double top = 0) => new() { Text = text, Foreground = (Brush)new BrushConverter().ConvertFromString("#A0A0A0")!, FontSize = 12, Margin = new Thickness(0, top, 0, 7) };
     private static ComboBox Combo() => new() { DisplayMemberPath = "Name", SelectedValuePath = "Id", MinHeight = 36 };
     private static CheckBox Cb(string text, bool isChecked, Style? style = null)
     {
-        var cb = new CheckBox { Content = text, IsChecked = isChecked, Foreground = (Brush)new BrushConverter().ConvertFromString("#DCE4EF")! };
+        var cb = new CheckBox { Content = text, IsChecked = isChecked, Foreground = (Brush)new BrushConverter().ConvertFromString("#E6E6E6")! };
         if (style != null) cb.Style = style;
         return cb;
     }
@@ -989,17 +990,17 @@ public sealed class RoutingWindow : FluentWindow
     private static Style EnabledCheckBoxStyle()
     {
         var style = new Style(typeof(CheckBox));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#DCE4EF")!));
+        style.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#E6E6E6")!));
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 0, 0, 0)));
         var trigger = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
-        trigger.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#DDF7E8")!));
-        trigger.Setters.Add(new Setter(Control.BackgroundProperty, (Brush)new BrushConverter().ConvertFromString("#1E3328")!));
+        trigger.Setters.Add(new Setter(Control.ForegroundProperty, (Brush)new BrushConverter().ConvertFromString("#EAEAEA")!));
+        trigger.Setters.Add(new Setter(Control.BackgroundProperty, (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!));
         trigger.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
         style.Triggers.Add(trigger);
         return style;
     }
     private static Grid TwoCol() { var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); return g; }
-    private static Button Btn(string text) => new() { Content = text, Padding = new Thickness(14, 9, 14, 9), Background = (Brush)new BrushConverter().ConvertFromString("#21252D")!, Foreground = (Brush)new BrushConverter().ConvertFromString("#E8EDF5")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2B303A")!, BorderThickness = new Thickness(1) };
+    private static Button Btn(string text) => new() { Content = text, FocusVisualStyle = null, Padding = new Thickness(14, 9, 14, 9), Background = (Brush)new BrushConverter().ConvertFromString("#1E1E1E")!, Foreground = (Brush)new BrushConverter().ConvertFromString("#F0F0F0")!, BorderBrush = (Brush)new BrushConverter().ConvertFromString("#2A2A2A")!, BorderThickness = new Thickness(1) };
 
     private static Style MakeSliderStyle()
     {
@@ -1009,7 +1010,7 @@ public sealed class RoutingWindow : FluentWindow
 
     private async Task LoadDevices(bool forceRefresh)
     {
-        refresh.IsEnabled = apply.IsEnabled = false; error.Text = "Finding audio devicesâ€¦";
+        refresh.IsEnabled = apply.IsEnabled = false; error.Text = "Finding audio devices…";
         var b = broadcast.SelectedValue as string ?? settings.BroadcastDevice;
         var l = listening.SelectedValue as string ?? settings.ListeningDevice;
         var m = microphone.SelectedValue as string ?? settings.MicrophoneDevice;
