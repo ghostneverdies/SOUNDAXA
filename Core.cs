@@ -186,7 +186,7 @@ public sealed class SoundPad : INotifyPropertyChanged
         Accent = new SolidColorBrush(color); Accent.Freeze();
         ActiveBrush = new SolidColorBrush(Color.FromRgb((byte)(color.R * .13 + 15), (byte)(color.G * .13 + 15), (byte)(color.B * .13 + 15)));
         ActiveBrush.Freeze();
-        Width = 166; Height = 128;
+        Width = 148; Height = 124;
     }
 
     public void SetLoopAll(bool enabled)
@@ -635,15 +635,26 @@ public static class AudioRouter
 
     public static void SetLevels(float broadcast, RoutingSettings settings)
     {
-        if (!Monitor.TryEnter(gate)) return;
-        try
+        lock (gate)
         {
+            Dbg.Log("router", $"SetLevels b={broadcast} l={settings.ListeningVolume} m={settings.MicrophoneVolume} hear={settings.HearSounds} mic={settings.MicrophoneEnabled} engine={engine}");
             if (engine == IntPtr.Zero) return;
             var flags = (settings.HearSounds ? 1u : 0) | (settings.HearMicrophone ? 2u : 0) | (settings.MicrophoneEnabled ? 4u : 0)
                 | (settings.NoiseCancellation ? 8u : 0) | (settings.EchoCancellation ? 16u : 0);
             sd_levels(engine, broadcast, settings.ListeningVolume, settings.MicrophoneVolume, flags);
         }
-        finally { Monitor.Exit(gate); }
+    }
+
+    public static JObject SetWebCapture(uint pid)
+    {
+        lock (gate)
+        {
+            Dbg.Log("router", $"SetWebCapture pid={pid} engine={engine}");
+            if (engine == IntPtr.Zero) { Dbg.Log("router", "SetWebCapture: engine null"); return new JObject { ["ok"] = false, ["error"] = "Audio router is not running." }; }
+            var raw = Take(sd_set_web_capture(engine, pid));
+            Dbg.Log("router", $"SetWebCapture result={raw}");
+            return JObject.Parse(raw);
+        }
     }
 
     public static JObject Status()
@@ -712,6 +723,7 @@ public static class AudioRouter
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] private static extern IntPtr sd_status(IntPtr router);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] private static extern void sd_destroy(IntPtr router);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] private static extern void sd_free_string(IntPtr value);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] private static extern IntPtr sd_set_web_capture(IntPtr router, uint pid);
 }
 
 public sealed class RoutedOutput : IDisposable
