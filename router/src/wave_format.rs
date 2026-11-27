@@ -1,8 +1,9 @@
 use windows::{
     core::{Error, Result, GUID},
     Win32::{
+        Foundation::E_OUTOFMEMORY,
         Media::Audio::{IAudioClient, WAVEFORMATEX, WAVEFORMATEXTENSIBLE},
-        System::Com::CoTaskMemFree,
+        System::Com::{CoTaskMemAlloc, CoTaskMemFree},
     },
 };
 
@@ -10,12 +11,14 @@ pub struct WaveFormat {
     pub raw: *mut WAVEFORMATEX,
     pub channels: usize,
     pub rate: u32,
-    bytes: usize,
-    floating: bool,
+    pub bytes: usize,
+    pub floating: bool,
 }
 impl WaveFormat {
-    pub unsafe fn mix(client: &IAudioClient) -> Result<Self> {
-        let raw = client.GetMixFormat()?;
+    pub unsafe fn from_raw(raw: *mut WAVEFORMATEX) -> Result<Self> {
+        if raw.is_null() {
+            return Err(Error::from_hresult(E_OUTOFMEMORY));
+        }
         let base = raw.read_unaligned();
         let mut format = Self {
             raw,
@@ -53,6 +56,32 @@ impl WaveFormat {
         }
         Ok(format)
     }
+
+    pub unsafe fn default_48k() -> Result<Self> {
+        let size = std::mem::size_of::<WAVEFORMATEXTENSIBLE>();
+        let raw = CoTaskMemAlloc(size) as *mut WAVEFORMATEXTENSIBLE;
+        if raw.is_null() {
+            return Err(Error::from_hresult(E_OUTOFMEMORY));
+        }
+        std::ptr::write_bytes(raw.cast::<u8>(), 0, size);
+        (*raw).Format.wFormatTag = 0xfffe;
+        (*raw).Format.nChannels = 2;
+        (*raw).Format.nSamplesPerSec = 48_000;
+        (*raw).Format.wBitsPerSample = 32;
+        (*raw).Format.nBlockAlign = 8;
+        (*raw).Format.nAvgBytesPerSec = 48_000 * 8;
+        (*raw).Format.cbSize = (size - std::mem::size_of::<WAVEFORMATEX>()) as u16;
+        (*raw).Samples.wValidBitsPerSample = 32;
+        (*raw).dwChannelMask = 3; // stereo
+        (*raw).SubFormat = GUID::from_u128(0x00000003_0000_0010_8000_00aa00389b71); // IEEE float
+        Self::from_raw(raw as *mut WAVEFORMATEX)
+    }
+
+    pub unsafe fn mix(client: &IAudioClient) -> Result<Self> {
+        let raw = client.GetMixFormat()?;
+        Self::from_raw(raw)
+    }
+
     pub unsafe fn read(&self, data: *const u8, sample: usize) -> f32 {
         let p = data.add(sample * self.bytes);
         let value = match (self.floating, self.bytes) {
