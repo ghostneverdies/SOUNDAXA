@@ -294,17 +294,14 @@ pub(crate) fn run(
         }
         mic_active = current.mic_enabled;
         let mut peak = mixer.mix(&sound, &mic, current, &mut broadcast, &mut monitor);
-        // YouTube/WebView2 capture is routed directly to outputs; not controlled by broadcast/listen sliders or hear-sounds.
+        // Web capture is mixed into broadcast output only. Monitor/local playback is handled by the source app to avoid double audio.
         for i in 0..FRAMES {
             let w0 = crate::mixer::clean(web_buf[i][0]);
             let w1 = crate::mixer::clean(web_buf[i][1]);
             if w0 == 0. && w1 == 0. { continue; }
             broadcast[i][0] = crate::mixer::clean(broadcast[i][0] + w0).clamp(-1., 1.);
             broadcast[i][1] = crate::mixer::clean(broadcast[i][1] + w1).clamp(-1., 1.);
-            monitor[i][0] = crate::mixer::clean(monitor[i][0] + w0).clamp(-1., 1.);
-            monitor[i][1] = crate::mixer::clean(monitor[i][1] + w1).clamp(-1., 1.);
             peak[0] = peak[0].max(broadcast[i][0].abs()).max(broadcast[i][1].abs());
-            peak[1] = peak[1].max(monitor[i][0].abs()).max(monitor[i][1].abs());
         }
         {
             use std::sync::atomic::{AtomicU64, Ordering};

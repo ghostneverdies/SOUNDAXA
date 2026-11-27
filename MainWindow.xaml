@@ -646,7 +646,7 @@
                                 VerticalAlignment="Center"
                                 FontSize="12"
                                 Foreground="{StaticResource MutedBrush}"
-                                Text="YouTube audio is routed to VB-CABLE through SOUNDAXA. It is not affected by Broadcast/Listening/Hear-sounds sliders. Stop all stops YouTube." TextWrapping="Wrap" />
+                                Text="YouTube audio is routed to VB-CABLE through SOUNDAXA. Its volume is not controlled by app sliders. Stop all stops YouTube." TextWrapping="Wrap" />
                         </DockPanel>
 
                         <ui:InfoBar
