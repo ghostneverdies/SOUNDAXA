@@ -19,7 +19,7 @@ use windows::{
     },
 };
 
-struct Event(HANDLE);
+pub(crate) struct Event(pub(crate) HANDLE);
 unsafe impl Send for Event {}
 unsafe impl Sync for Event {}
 impl Drop for Event {
@@ -47,9 +47,9 @@ impl Drop for AudioTask {
 }
 
 pub struct Stream {
-    event: Arc<Event>,
-    stop: Arc<AtomicBool>,
-    worker: Option<thread::JoinHandle<()>>,
+    pub(crate) event: Arc<Event>,
+    pub(crate) stop: Arc<AtomicBool>,
+    pub(crate) worker: Option<thread::JoinHandle<()>>,
 }
 impl Stream {
     pub fn open(
