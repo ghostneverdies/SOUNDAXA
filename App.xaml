@@ -14,19 +14,30 @@
             <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI Variable, Segoe UI</FontFamily>
             <FontFamily x:Key="CaptionFont">Segoe UI Variable Small, Segoe UI Variable, Segoe UI</FontFamily>
             <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI Variable, Segoe UI</FontFamily>
-            <SolidColorBrush x:Key="CanvasBrush" Color="#101216" />
-            <SolidColorBrush x:Key="SurfaceBrush" Color="#191C22" />
-            <SolidColorBrush x:Key="LineBrush" Color="#2B303A" />
-            <SolidColorBrush x:Key="MutedBrush" Color="#919AA9" />
-            <SolidColorBrush x:Key="AccentBrush" Color="#E6EDF5" />
-            <SolidColorBrush x:Key="SliderFillBrush" Color="#4F8B67" />
-            <SolidColorBrush x:Key="DangerBrush" Color="#D9453B" />
-            <SolidColorBrush x:Key="AccentSoftBrush" Color="#2A313C" />
+
+            <Color x:Key="CanvasColor">#0F1115</Color>
+            <Color x:Key="SurfaceColor">#171B22</Color>
+            <Color x:Key="SurfaceAltColor">#1D232C</Color>
+            <Color x:Key="LineColor">#283141</Color>
+            <Color x:Key="MutedColor">#97A3B6</Color>
+            <Color x:Key="AccentColor">#EAF1F8</Color>
+
+            <SolidColorBrush x:Key="CanvasBrush" Color="{StaticResource CanvasColor}" />
+            <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
+            <SolidColorBrush x:Key="SurfaceAltBrush" Color="{StaticResource SurfaceAltColor}" />
+            <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}" />
+            <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
+            <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+            <SolidColorBrush x:Key="SliderFillBrush" Color="#5FA37A" />
+            <SolidColorBrush x:Key="DangerBrush" Color="#D34B43" />
+            <SolidColorBrush x:Key="DangerSoftBrush" Color="#3A2023" />
+            <SolidColorBrush x:Key="AccentSoftBrush" Color="#243140" />
+            <SolidColorBrush x:Key="SuccessBrush" Color="#63B784" />
 
             <Style x:Key="VolumeSlider" TargetType="Slider">
-                <Setter Property="Foreground" Value="#D5DCE6" />
-                <Setter Property="Background" Value="#353B45" />
-                <Setter Property="Height" Value="28" />
+                <Setter Property="Foreground" Value="#DCE6F0" />
+                <Setter Property="Background" Value="#313A47" />
+                <Setter Property="Height" Value="24" />
                 <Setter Property="VerticalAlignment" Value="Center" />
                 <Setter Property="IsMoveToPointEnabled" Value="True" />
                 <Setter Property="Focusable" Value="False" />
@@ -34,25 +45,42 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="Slider">
                             <Grid Height="{TemplateBinding Height}" SnapsToDevicePixels="True">
-                                <Border Height="4" Margin="7,0" VerticalAlignment="Center"
-                                        Background="{TemplateBinding Background}" CornerRadius="2" />
-                                <ProgressBar Height="4" Margin="7,0" VerticalAlignment="Center"
-                                             IsHitTestVisible="False" Focusable="False" OverridesDefaultStyle="True"
-                                             Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
-                                             Value="{TemplateBinding Value}">
+                                <Border
+                                    Height="4"
+                                    Margin="6,0"
+                                    VerticalAlignment="Center"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="2" />
+                                <ProgressBar
+                                    Height="4"
+                                    Margin="6,0"
+                                    VerticalAlignment="Center"
+                                    Focusable="False"
+                                    IsHitTestVisible="False"
+                                    Maximum="{TemplateBinding Maximum}"
+                                    Minimum="{TemplateBinding Minimum}"
+                                    OverridesDefaultStyle="True"
+                                    Value="{TemplateBinding Value}">
                                     <ProgressBar.Template>
                                         <ControlTemplate TargetType="ProgressBar">
                                             <Grid>
                                                 <Border x:Name="PART_Track" />
-                                                <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="2"
-                                                        Background="{StaticResource SliderFillBrush}" />
+                                                <Border
+                                                    x:Name="PART_Indicator"
+                                                    HorizontalAlignment="Left"
+                                                    Background="{StaticResource SliderFillBrush}"
+                                                    CornerRadius="2" />
                                             </Grid>
                                         </ControlTemplate>
                                     </ProgressBar.Template>
                                 </ProgressBar>
-                                <Track x:Name="PART_Track" Margin="7,0"
-                                       Maximum="{TemplateBinding Maximum}" Minimum="{TemplateBinding Minimum}"
-                                       Value="{TemplateBinding Value}" IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+                                <Track
+                                    x:Name="PART_Track"
+                                    Margin="6,0"
+                                    IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                                    Maximum="{TemplateBinding Maximum}"
+                                    Minimum="{TemplateBinding Minimum}"
+                                    Value="{TemplateBinding Value}">
                                     <Track.DecreaseRepeatButton>
                                         <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False" IsTabStop="False" OverridesDefaultStyle="True">
                                             <RepeatButton.Template>
@@ -72,12 +100,13 @@
                                         </RepeatButton>
                                     </Track.IncreaseRepeatButton>
                                     <Track.Thumb>
-                                        <Thumb Width="14" Height="14" Focusable="False" OverridesDefaultStyle="True">
+                                        <Thumb Width="12" Height="12" Focusable="False" OverridesDefaultStyle="True">
                                             <Thumb.Template>
                                                 <ControlTemplate TargetType="Thumb">
-                                                    <Ellipse Fill="#F4F8FC"
-                                                             Stroke="{StaticResource SliderFillBrush}"
-                                                             StrokeThickness="2" />
+                                                    <Ellipse
+                                                        Fill="#F7FAFD"
+                                                        Stroke="{StaticResource SliderFillBrush}"
+                                                        StrokeThickness="2" />
                                                 </ControlTemplate>
                                             </Thumb.Template>
                                         </Thumb>
@@ -91,6 +120,7 @@
 
             <Style TargetType="{x:Type TextBlock}">
                 <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
                 <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
                 <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
                 <Setter Property="RenderOptions.ClearTypeHint" Value="Enabled" />
@@ -99,6 +129,7 @@
             </Style>
             <Style TargetType="{x:Type Control}">
                 <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
                 <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
                 <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
                 <Setter Property="RenderOptions.ClearTypeHint" Value="Enabled" />
