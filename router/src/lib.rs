@@ -1,9 +1,11 @@
-﻿mod devices;
+﻿mod debug_log;
+mod devices;
 mod engine;
 mod mixer;
 mod speech;
 mod wasapi;
 mod wave_format;
+mod web_capture;
 
 use devices::Faults;
 use engine::run;
@@ -21,6 +23,7 @@ use std::{
 type Source = extern "C" fn(*mut f32, u32);
 enum Command {
     Configure(Value, mpsc::Sender<Value>),
+    SetWebCapture(u32, mpsc::Sender<Value>),
     Stop,
 }
 pub struct Router {
@@ -66,11 +69,12 @@ pub extern "C" fn sd_create(source: Option<Source>) -> *mut Router {
         let levels = Arc::new(Mutex::new(Levels::default()));
         let faults = Arc::new(Mutex::new(Vec::new()));
         let peaks = Arc::new(Mutex::new([0.; 5]));
-        let (l, f, p) = (levels.clone(), faults.clone(), peaks.clone());
+        let web_audio = Arc::new(Mutex::new(crate::mixer::AudioQueue::new(48_000)));
+        let (l, f, p, w) = (levels.clone(), faults.clone(), peaks.clone(), web_audio.clone());
         let worker = thread::Builder::new()
             .name("SOUNDAXA mixer".into())
             .spawn(move || {
-                if catch_unwind(AssertUnwindSafe(|| run(receiver, source, l, f.clone(), p)))
+                if catch_unwind(AssertUnwindSafe(|| run(receiver, source, l, f.clone(), p, w)))
                     .is_err()
                 {
                     if let Ok(mut faults) = f.lock() {
@@ -125,11 +129,14 @@ pub unsafe extern "C" fn sd_levels(
 ) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         if let Some(router) = router.as_ref() {
+            let b = mixer::clean(broadcast).clamp(0., 2.);
+            let l = mixer::clean(listening).clamp(0., 2.);
+            let m = mixer::clean(microphone).clamp(0., 2.);
             if let Ok(mut levels) = router.levels.lock() {
                 *levels = Levels {
-                    broadcast: mixer::clean(broadcast).clamp(0., 2.),
-                    listening: mixer::clean(listening).clamp(0., 2.),
-                    microphone: mixer::clean(microphone).clamp(0., 2.),
+                    broadcast: b,
+                    listening: l,
+                    microphone: m,
                     hear_sounds: flags & 1 != 0,
                     hear_mic: flags & 2 != 0,
                     mic_enabled: flags & 4 != 0,
@@ -137,6 +144,7 @@ pub unsafe extern "C" fn sd_levels(
                     echo_cancellation: flags & 16 != 0,
                 };
             }
+            crate::dlog!("ffi", "sd_levels b={b} l={l} m={m} flags={flags}");
         }
     }));
 }
@@ -155,6 +163,24 @@ pub unsafe extern "C" fn sd_status(router: *mut Router) -> *mut c_char {
         Ok(
             json!({"faults": faults, "peaks": &peaks[..3], "referencePeak": peaks[3], "microphoneInputPeak": peaks[4]}),
         )
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn sd_set_web_capture(router: *mut Router, pid: u32) -> *mut c_char {
+    guarded(|| {
+        crate::dlog!("ffi", "sd_set_web_capture pid={pid} router_null={}", router.is_null());
+        let router = router.as_ref().ok_or("Audio router is not running.")?;
+        let (send, receive) = mpsc::channel();
+        router
+            .commands
+            .send(Command::SetWebCapture(pid, send))
+            .map_err(|e| e.to_string())?;
+        let result = receive
+            .recv_timeout(Duration::from_secs(15))
+            .map_err(|_| "Web audio capture took too long to respond.".to_string());
+        crate::dlog!("ffi", "sd_set_web_capture result {:?}", result.as_ref().map(|v| v.to_string()).map_err(|e| e.clone()));
+        result
     })
 }
 
