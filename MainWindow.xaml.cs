@@ -317,10 +317,9 @@ public partial class MainWindow : FluentWindow
             if (core == null) return;
             const string script = @"(() => {
   try {
-    document.querySelectorAll('video,audio').forEach(m => { try { m.pause(); m.currentTime = 0; } catch {} });
     const yt = document.querySelector('ytd-app')?.__data?.playerApi_ || document.getElementById('movie_player');
-    if (yt?.stopVideo) { try { yt.stopVideo(); } catch {} }
-    else if (yt?.pauseVideo) { try { yt.pauseVideo(); } catch {} }
+    if (yt?.pauseVideo) { try { yt.pauseVideo(); } catch {} }
+    document.querySelectorAll('video,audio').forEach(m => { try { m.pause(); } catch {} });
   } catch {}
 })();";
             await core.ExecuteScriptAsync(script);
