@@ -1103,7 +1103,7 @@ public sealed class InstantSound : INotifyPropertyChanged
     public bool IsPlaying { get => playing; set { if (playing == value) return; playing = value; Changed(nameof(IsPlaying)); Changed(nameof(PlayGlyph)); } }
     public double Progress { get => progress; set { if (Math.Abs(progress - value) < .00001) return; progress = value; Changed(nameof(Progress)); } }
     public string PlayGlyph => playing ? "\uE71A" : "\uE768";
-    public string AddGlyph => saving ? "\uE895" : saved ? "\uE73E" : "\uE710";
+    public string AddGlyph => saving ? "\uE895" : saved ? "\uE73E" : "\uE896";
     public string AddHint => saving ? "Downloading…" : saved ? "Saved in offline library" : "Download to offline library";
     public bool CanAdd => !saved && !saving;
     public event PropertyChangedEventHandler? PropertyChanged;
