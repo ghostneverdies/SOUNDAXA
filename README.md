@@ -12,6 +12,11 @@ GHO5T is not affiliated with My Instants or YouTube. Streaming copyrighted music
 - Audio routing through the native `soundaxa_router.dll` (VB-CABLE broadcast, listening device, microphone, noise/echo processing).
 - System tray icon: open, stop all sounds, exit. Closing or minimizing hides the app to the tray.
 
+## Audio behavior
+
+- Local soundboard and microphone routing follow the app's Broadcast/Listening/Hear-sounds controls.
+- Audio played in the YouTube tab is routed through the app's audio output path for VB-CABLE/listening, but its volume is not controlled by the Broadcast/Listening/Hear-sounds sliders. Use **Stop all** to stop YouTube playback.
+
 ## Requirements
 
 - Windows x64
