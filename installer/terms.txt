@@ -1,9 +1,32 @@
-SOUNDAXA Terms
+SOUNDAXA Terms of Use
 
-GHO5T is not affiliated with My Instants or YouTube.
+Last updated: April 28, 2026
 
-Streaming copyrighted music from YouTube to other people on Discord or any other platform may be illegal. You are responsible for how you use this app. GHO5T is not responsible for any misuse of this app.
+By installing, copying, or using SOUNDAXA ("Software"), you agree to these Terms of Use. If you do not agree, do not install or use the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL GHO5T BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+1. License and Permitted Use
+GHO5T grants you a personal, non-exclusive, non-transferable, revocable license to install and use SOUNDAXA for lawful purposes, subject to these terms and applicable laws. You may not reverse engineer, redistribute, sell, sublicense, or misrepresent the Software except where permitted by applicable law.
 
-By installing or using SOUNDAXA, you agree to these terms.
+2. Your Responsibility
+You are solely responsible for how you use SOUNDAXA and for any audio, media, streams, broadcasts, recordings, or communications you play, route, share, or transmit through it. You must ensure you have all rights, permissions, and licenses required for the content you use.
+
+3. Third-Party Services and Content
+SOUNDAXA may interact with third-party services, websites, software, or drivers, including My Instants, YouTube, Microsoft Edge WebView2, VB-Audio VB-CABLE, and communication platforms such as Discord. These third parties are not owned or controlled by GHO5T. Their terms, policies, availability, and content may apply. GHO5T is not affiliated with, endorsed by, or responsible for My Instants, YouTube, VB-Audio, Discord, Microsoft, or any other third party.
+
+4. Copyright and Streaming
+Some content available through third-party services may be copyrighted or otherwise restricted. Streaming, rebroadcasting, sharing, or playing copyrighted material to others, including through Discord or other platforms, may require permission or may be unlawful in your jurisdiction. You are responsible for complying with copyright, streaming, platform, and communication laws and rules. GHO5T is not responsible for misuse of the Software or for content accessed through third-party services.
+
+5. Audio Routing and System Changes
+SOUNDAXA can configure audio routing and interact with audio devices/drivers on your system. You are responsible for reviewing your audio settings before use. GHO5T is not responsible for audio disruptions, misconfiguration, unintended broadcasts, or damages resulting from your device, driver, network, or system environment.
+
+6. No Warranty
+THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, AVAILABILITY, OR COMPATIBILITY. GHO5T DOES NOT WARRANT THAT THE SOFTWARE WILL BE UNINTERRUPTED, ERROR-FREE, SECURE, OR COMPATIBLE WITH ALL SYSTEMS, DEVICES, DRIVERS, OR THIRD-PARTY SERVICES.
+
+7. Limitation of Liability
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, GHO5T SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, OR FOR ANY LOSS OF DATA, AUDIO, PROFITS, REVENUE, GOODWILL, BUSINESS INTERRUPTION, OR OTHER DAMAGES, ARISING OUT OF OR RELATED TO THE SOFTWARE, THIRD-PARTY SERVICES/CONTENT, OR YOUR USE OR INABILITY TO USE THE SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES. WHERE LIABILITY CANNOT BE EXCLUDED, IT SHALL BE LIMITED TO THE AMOUNT YOU PAID FOR THE SOFTWARE, IF ANY.
+
+8. Updates and Changes
+GHO5T may update, change, or discontinue the Software or these terms at any time. Continued use of the Software after updated terms are made available constitutes acceptance of the updated terms where permitted by law.
+
+9. Contact
+For questions about these terms, contact: ghost@gho5t.com
