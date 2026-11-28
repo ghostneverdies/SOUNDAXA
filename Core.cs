@@ -1,4 +1,5 @@
-﻿using System.ComponentModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -7,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -106,6 +108,7 @@ public sealed class LibraryState
     public string SelectedBoard { get; set; } = "";
     public float Volume { get; set; } = 1f;
     public bool Compact { get; set; } = true;
+    public bool MyinstantsCompact { get; set; }
     public bool LoopAll { get; set; }
     public RoutingSettings Audio { get; set; } = new();
 }
@@ -795,3 +798,377 @@ public sealed class RoutedOutput : IDisposable
     }
 }
 
+
+public sealed class VirtualizingWrapPanel : VirtualizingPanel, IScrollInfo
+{
+    public static readonly DependencyProperty ItemWidthProperty = DependencyProperty.Register(nameof(ItemWidth), typeof(double), typeof(VirtualizingWrapPanel), new FrameworkPropertyMetadata(200d, FrameworkPropertyMetadataOptions.AffectsMeasure));
+    public static readonly DependencyProperty ItemHeightProperty = DependencyProperty.Register(nameof(ItemHeight), typeof(double), typeof(VirtualizingWrapPanel), new FrameworkPropertyMetadata(100d, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
+    public double ItemWidth { get => (double)GetValue(ItemWidthProperty); set => SetValue(ItemWidthProperty, value); }
+    public double ItemHeight { get => (double)GetValue(ItemHeightProperty); set => SetValue(ItemHeightProperty, value); }
+
+    private Size _extent, _viewport;
+    private Point _offset;
+    private int _firstIndex;
+
+    public bool CanHorizontallyScroll { get; set; }
+    public bool CanVerticallyScroll { get; set; } = true;
+    public double ExtentWidth => _extent.Width;
+    public double ExtentHeight => _extent.Height;
+    public double ViewportWidth => _viewport.Width;
+    public double ViewportHeight => _viewport.Height;
+    public double HorizontalOffset => _offset.X;
+    public double VerticalOffset => _offset.Y;
+    public ScrollViewer? ScrollOwner { get; set; }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        UpdateScrollInfo(availableSize);
+        var items = ItemsControl.GetItemsOwner(this);
+        var count = items?.Items.Count ?? 0;
+        if (count == 0 || ItemWidth <= 0 || ItemHeight <= 0) { CleanUpItems(0, 0); return _viewport; }
+
+        var columns = Math.Max(1, (int)Math.Floor(_viewport.Width / ItemWidth));
+        var firstRow = Math.Max(0, (int)Math.Floor(_offset.Y / ItemHeight));
+        var visibleRows = Math.Max(1, (int)Math.Ceiling(_viewport.Height / ItemHeight) + 1);
+        var first = Math.Min(count - 1, firstRow * columns);
+        var last = Math.Min(count - 1, ((firstRow + visibleRows) * columns) - 1);
+
+        var generator = ItemContainerGenerator;
+        var startPos = generator.GeneratorPositionFromIndex(first);
+        var childIndex = startPos.Offset == 0 ? startPos.Index : startPos.Index + 1;
+        using (generator.StartAt(startPos, GeneratorDirection.Forward, true))
+        {
+            for (var i = first; i <= last; i++, childIndex++)
+            {
+                var child = (UIElement)generator.GenerateNext(out var newlyRealized);
+                if (newlyRealized)
+                {
+                    if (childIndex >= InternalChildren.Count) AddInternalChild(child);
+                    else InsertInternalChild(childIndex, child);
+                    generator.PrepareItemContainer(child);
+                }
+                else if (childIndex < InternalChildren.Count && !ReferenceEquals(InternalChildren[childIndex], child))
+                {
+                    InsertInternalChild(childIndex, child);
+                }
+                child.Measure(new Size(ItemWidth, ItemHeight));
+            }
+        }
+        CleanUpItems(first, last);
+        _firstIndex = first;
+        return _viewport;
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        UpdateScrollInfo(finalSize);
+        var items = ItemsControl.GetItemsOwner(this);
+        var count = items?.Items.Count ?? 0;
+        if (count == 0 || ItemWidth <= 0 || ItemHeight <= 0) return finalSize;
+        var columns = Math.Max(1, (int)Math.Floor(_viewport.Width / ItemWidth));
+        for (var i = 0; i < InternalChildren.Count; i++)
+        {
+            var child = InternalChildren[i];
+            var itemIndex = GetItemIndex(child);
+            if (itemIndex < 0) continue;
+            var row = itemIndex / columns;
+            var col = itemIndex % columns;
+            var rect = new Rect(col * ItemWidth, row * ItemHeight - _offset.Y, ItemWidth, ItemHeight);
+            child.Arrange(rect);
+        }
+        return finalSize;
+    }
+
+    private int GetItemIndex(UIElement child)
+    {
+        var items = ItemsControl.GetItemsOwner(this);
+        if (items == null) return -1;
+        var item = items.ItemContainerGenerator.ItemFromContainer(child);
+        if (item == DependencyProperty.UnsetValue) return -1;
+        return items.Items.IndexOf(item);
+    }
+
+    private void CleanUpItems(int first, int last)
+    {
+        var generator = ItemContainerGenerator;
+        for (var i = InternalChildren.Count - 1; i >= 0; i--)
+        {
+            var pos = new GeneratorPosition(i, 0);
+            var index = generator.IndexFromGeneratorPosition(pos);
+            if (index < first || index > last)
+            {
+                generator.Remove(pos, 1);
+                RemoveInternalChildRange(i, 1);
+            }
+        }
+    }
+
+    private void UpdateScrollInfo(Size availableSize)
+    {
+        var width = double.IsInfinity(availableSize.Width) || double.IsNaN(availableSize.Width) ? (ScrollOwner?.ViewportWidth ?? 800) : availableSize.Width;
+        var height = double.IsInfinity(availableSize.Height) || double.IsNaN(availableSize.Height) ? (ScrollOwner?.ViewportHeight ?? 600) : availableSize.Height;
+        var viewport = new Size(Math.Max(0, width), Math.Max(0, height));
+        var items = ItemsControl.GetItemsOwner(this);
+        var count = items?.Items.Count ?? 0;
+        var columns = Math.Max(1, (int)Math.Floor(Math.Max(1, viewport.Width) / Math.Max(1, ItemWidth)));
+        var rows = (int)Math.Ceiling(count / (double)columns);
+        var extent = new Size(viewport.Width, rows * ItemHeight);
+        var y = Math.Max(0, Math.Min(_offset.Y, Math.Max(0, extent.Height - viewport.Height)));
+        var changed = _viewport != viewport || _extent != extent || _offset.Y != y;
+        _viewport = viewport;
+        _extent = extent;
+        _offset = new Point(0, y);
+        if (changed) ScrollOwner?.InvalidateScrollInfo();
+    }
+
+    protected override void OnItemsChanged(object sender, ItemsChangedEventArgs args)
+    {
+        base.OnItemsChanged(sender, args);
+        switch (args.Action)
+        {
+            case NotifyCollectionChangedAction.Remove:
+            case NotifyCollectionChangedAction.Replace:
+            case NotifyCollectionChangedAction.Move:
+                RemoveInternalChildRange(args.Position.Index, args.ItemUICount);
+                break;
+            case NotifyCollectionChangedAction.Reset:
+                RemoveInternalChildRange(0, InternalChildren.Count);
+                break;
+        }
+        ScrollOwner?.InvalidateScrollInfo();
+    }
+
+    public void LineUp() => SetVerticalOffset(VerticalOffset - 24);
+    public void LineDown() => SetVerticalOffset(VerticalOffset + 24);
+    public void LineLeft() { }
+    public void LineRight() { }
+    public void PageUp() => SetVerticalOffset(VerticalOffset - ViewportHeight);
+    public void PageDown() => SetVerticalOffset(VerticalOffset + ViewportHeight);
+    public void PageLeft() { }
+    public void PageRight() { }
+    public void MouseWheelUp() => SetVerticalOffset(VerticalOffset - 48);
+    public void MouseWheelDown() => SetVerticalOffset(VerticalOffset + 48);
+    public void MouseWheelLeft() { }
+    public void MouseWheelRight() { }
+    public void SetHorizontalOffset(double offset) { }
+    public void SetVerticalOffset(double offset)
+    {
+        var y = Math.Max(0, Math.Min(offset, Math.Max(0, ExtentHeight - ViewportHeight)));
+        if (Math.Abs(_offset.Y - y) < 0.1) return;
+        _offset = new Point(0, y);
+        ScrollOwner?.InvalidateScrollInfo();
+        InvalidateMeasure();
+    }
+
+    public Rect MakeVisible(Visual visual, Rect rectangle)
+    {
+        if (visual is UIElement child)
+        {
+            var index = GetItemIndex(child);
+            if (index >= 0 && ItemHeight > 0 && ItemWidth > 0)
+            {
+                var columns = Math.Max(1, (int)Math.Floor(_viewport.Width / ItemWidth));
+                var row = index / columns;
+                var top = row * ItemHeight;
+                var bottom = top + ItemHeight;
+                if (top < _offset.Y) SetVerticalOffset(top);
+                else if (bottom > _offset.Y + _viewport.Height) SetVerticalOffset(bottom - _viewport.Height);
+            }
+        }
+        return rectangle;
+    }
+}
+
+internal static class Dbg
+{
+    static readonly object gate = new();
+    public static readonly string PathOnDisk = Path.Combine(Path.GetTempPath(), "SOUNDAXA-debug.log");
+    public static void Log(string tag, string msg)
+    {
+        try
+        {
+            var line = $"[C# {DateTime.Now:O}][{tag}] {msg}{Environment.NewLine}";
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { lock (gate) File.AppendAllText(PathOnDisk, line); } catch { }
+            });
+        }
+        catch { }
+    }
+}
+
+internal static class AudioPolicyConfig
+{
+    const string DEVINTERFACE_AUDIO_RENDER = "#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+    const string MMDEVAPI_TOKEN = @"\\?\SWD#MMDEVAPI#";
+    const int E_INVALIDARG = unchecked((int)0x80070057);
+
+    public static bool SetDefaultEndpoint(uint processId, string deviceId)
+    {
+        var packaged = GenerateDeviceId(deviceId);
+        var hr = TrySet(processId, packaged, clear: false);
+        Dbg.Log("audiopolicy", $"SetDefaultEndpoint pid={processId} packaged={packaged} hr=0x{hr:X8}");
+        if (hr == E_INVALIDARG)
+        {
+            var hr2 = TrySet(processId, deviceId, clear: false);
+            Dbg.Log("audiopolicy", $"SetDefaultEndpoint raw-fallback pid={processId} raw={deviceId} hr=0x{hr2:X8}");
+            if (hr2 == 0) return true;
+            if (hr2 == E_INVALIDARG) return false; // PROCESS_NO_AUDIO / no session yet
+            Marshal.ThrowExceptionForHR(hr2);
+        }
+        if (hr == 0) return true;
+        if (hr == E_INVALIDARG) return false;
+        Marshal.ThrowExceptionForHR(hr);
+        return false;
+    }
+
+    public static void ClearDefaultEndpoint(uint processId)
+    {
+        var hr = TrySet(processId, "", clear: true);
+        Dbg.Log("audiopolicy", $"ClearDefaultEndpoint pid={processId} hr=0x{hr:X8}");
+    }
+
+    static string GenerateDeviceId(string deviceId)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId)) return "";
+        if (deviceId.StartsWith(MMDEVAPI_TOKEN, StringComparison.OrdinalIgnoreCase)) return deviceId;
+        return MMDEVAPI_TOKEN + deviceId + DEVINTERFACE_AUDIO_RENDER;
+    }
+
+    static int TrySet(uint processId, string deviceId, bool clear)
+    {
+        var hr = TrySet21H2(processId, deviceId, clear);
+        if (hr == unchecked((int)0x80040155) || hr == unchecked((int)0x80004002))
+            hr = TrySetDownlevel(processId, deviceId, clear);
+        return hr;
+    }
+
+    static int TrySet21H2(uint processId, string deviceId, bool clear)
+    {
+        try
+        {
+            var iid = typeof(IAudioPolicyConfigFactoryVariantFor21H2).GUID;
+            var hr = RoGetActivationFactory("Windows.Media.Internal.AudioPolicyConfig", ref iid, out var obj);
+            if (hr < 0) { Dbg.Log("audiopolicy", $"RoGetActivationFactory 21H2 hr=0x{hr:X8}"); return hr; }
+            var factory = (IAudioPolicyConfigFactoryVariantFor21H2)obj;
+            return SetAll(factory, processId, deviceId, clear);
+        }
+        catch (Exception ex) { Dbg.Log("audiopolicy", $"21H2 ex: {ex.Message}"); return unchecked((int)0x80004005); }
+    }
+
+    static int TrySetDownlevel(uint processId, string deviceId, bool clear)
+    {
+        try
+        {
+            var iid = typeof(IAudioPolicyConfigFactoryVariantForDownlevel).GUID;
+            var hr = RoGetActivationFactory("Windows.Media.Internal.AudioPolicyConfig", ref iid, out var obj);
+            if (hr < 0) { Dbg.Log("audiopolicy", $"RoGetActivationFactory Downlevel hr=0x{hr:X8}"); return hr; }
+            var factory = (IAudioPolicyConfigFactoryVariantForDownlevel)obj;
+            return SetAll(factory, processId, deviceId, clear);
+        }
+        catch (Exception ex) { Dbg.Log("audiopolicy", $"Downlevel ex: {ex.Message}"); return unchecked((int)0x80004005); }
+    }
+
+    static int SetAll(IAudioPolicyConfigFactoryVariantFor21H2 factory, uint processId, string deviceId, bool clear)
+    {
+        var h = clear ? IntPtr.Zero : CreateHString(deviceId);
+        try
+        {
+            int hr1 = factory.SetPersistedDefaultAudioEndpoint(processId, 0, 0, h);
+            int hr2 = factory.SetPersistedDefaultAudioEndpoint(processId, 0, 1, h);
+            int hr3 = factory.SetPersistedDefaultAudioEndpoint(processId, 0, 2, h);
+            Dbg.Log("audiopolicy", $"21H2 set pid={processId} clear={clear} console=0x{hr1:X8} mm=0x{hr2:X8} comm=0x{hr3:X8}");
+            return hr1 < 0 ? hr1 : hr2 < 0 ? hr2 : hr3;
+        }
+        finally { if (h != IntPtr.Zero) WindowsDeleteString(h); }
+    }
+
+    static int SetAll(IAudioPolicyConfigFactoryVariantForDownlevel factory, uint processId, string deviceId, bool clear)
+    {
+        var h = clear ? IntPtr.Zero : CreateHString(deviceId);
+        try
+        {
+            int hr1 = factory.SetPersistedDefaultAudioEndpoint(processId, 0, 0, h);
+            int hr2 = factory.SetPersistedDefaultAudioEndpoint(processId, 0, 1, h);
+            int hr3 = factory.SetPersistedDefaultAudioEndpoint(processId, 0, 2, h);
+            Dbg.Log("audiopolicy", $"Downlevel set pid={processId} clear={clear} console=0x{hr1:X8} mm=0x{hr2:X8} comm=0x{hr3:X8}");
+            return hr1 < 0 ? hr1 : hr2 < 0 ? hr2 : hr3;
+        }
+        finally { if (h != IntPtr.Zero) WindowsDeleteString(h); }
+    }
+
+    static IntPtr CreateHString(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return IntPtr.Zero;
+        var hr = WindowsCreateString(s, s.Length, out var h);
+        Marshal.ThrowExceptionForHR(hr);
+        return h;
+    }
+
+    [DllImport("combase.dll", PreserveSig = true)]
+    static extern int RoGetActivationFactory(
+        [MarshalAs(UnmanagedType.HString)] string activatableClassId,
+        ref Guid iid,
+        [MarshalAs(UnmanagedType.IInspectable)] out object factory);
+
+    [DllImport("combase.dll", PreserveSig = true)]
+    static extern int WindowsCreateString([MarshalAs(UnmanagedType.LPWStr)] string sourceString, int length, out IntPtr hstring);
+
+    [DllImport("combase.dll", PreserveSig = true)]
+    static extern int WindowsDeleteString(IntPtr hstring);
+
+    [ComImport, Guid("ab3d4648-e242-459f-b02f-541c70306324"), InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+    interface IAudioPolicyConfigFactoryVariantFor21H2
+    {
+        int __incomplete__add_CtxVolumeChange();
+        int __incomplete__remove_CtxVolumeChanged();
+        int __incomplete__add_RingerVibrateStateChanged();
+        int __incomplete__remove_RingerVibrateStateChange();
+        int __incomplete__SetVolumeGroupGainForId();
+        int __incomplete__GetVolumeGroupGainForId();
+        int __incomplete__GetActiveVolumeGroupForEndpointId();
+        int __incomplete__GetVolumeGroupsForEndpoint();
+        int __incomplete__GetCurrentVolumeContext();
+        int __incomplete__SetVolumeGroupMuteForId();
+        int __incomplete__GetVolumeGroupMuteForId();
+        int __incomplete__SetRingerVibrateState();
+        int __incomplete__GetRingerVibrateState();
+        int __incomplete__SetPreferredChatApplication();
+        int __incomplete__ResetPreferredChatApplication();
+        int __incomplete__GetPreferredChatApplication();
+        int __incomplete__GetCurrentChatApplications();
+        int __incomplete__add_ChatContextChanged();
+        int __incomplete__remove_ChatContextChanged();
+        [PreserveSig] int SetPersistedDefaultAudioEndpoint(uint processId, uint flow, uint role, IntPtr deviceId);
+        [PreserveSig] int GetPersistedDefaultAudioEndpoint(uint processId, uint flow, uint role, [MarshalAs(UnmanagedType.HString)] out string deviceId);
+        [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();
+    }
+
+    [ComImport, Guid("2a59116d-6c4f-45e0-a74f-707e3fef9258"), InterfaceType(ComInterfaceType.InterfaceIsIInspectable)]
+    interface IAudioPolicyConfigFactoryVariantForDownlevel
+    {
+        int __incomplete__add_CtxVolumeChange();
+        int __incomplete__remove_CtxVolumeChanged();
+        int __incomplete__add_RingerVibrateStateChanged();
+        int __incomplete__remove_RingerVibrateStateChange();
+        int __incomplete__SetVolumeGroupGainForId();
+        int __incomplete__GetVolumeGroupGainForId();
+        int __incomplete__GetActiveVolumeGroupForEndpointId();
+        int __incomplete__GetVolumeGroupsForEndpoint();
+        int __incomplete__GetCurrentVolumeContext();
+        int __incomplete__SetVolumeGroupMuteForId();
+        int __incomplete__GetVolumeGroupMuteForId();
+        int __incomplete__SetRingerVibrateState();
+        int __incomplete__GetRingerVibrateState();
+        int __incomplete__SetPreferredChatApplication();
+        int __incomplete__ResetPreferredChatApplication();
+        int __incomplete__GetPreferredChatApplication();
+        int __incomplete__GetCurrentChatApplications();
+        int __incomplete__add_ChatContextChanged();
+        int __incomplete__remove_ChatContextChanged();
+        [PreserveSig] int SetPersistedDefaultAudioEndpoint(uint processId, uint flow, uint role, IntPtr deviceId);
+        [PreserveSig] int GetPersistedDefaultAudioEndpoint(uint processId, uint flow, uint role, [MarshalAs(UnmanagedType.HString)] out string deviceId);
+        [PreserveSig] int ClearAllPersistedApplicationDefaultEndpoints();
+    }
+}

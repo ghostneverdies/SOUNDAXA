@@ -82,7 +82,11 @@
                                     Minimum="{TemplateBinding Minimum}"
                                     Value="{TemplateBinding Value}">
                                     <Track.DecreaseRepeatButton>
-                                        <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False" IsTabStop="False" OverridesDefaultStyle="True">
+                                        <RepeatButton
+                                            Command="{x:Static Slider.DecreaseLarge}"
+                                            Focusable="False"
+                                            IsTabStop="False"
+                                            OverridesDefaultStyle="True">
                                             <RepeatButton.Template>
                                                 <ControlTemplate TargetType="RepeatButton">
                                                     <Border Background="Transparent" />
@@ -91,7 +95,11 @@
                                         </RepeatButton>
                                     </Track.DecreaseRepeatButton>
                                     <Track.IncreaseRepeatButton>
-                                        <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Focusable="False" IsTabStop="False" OverridesDefaultStyle="True">
+                                        <RepeatButton
+                                            Command="{x:Static Slider.IncreaseLarge}"
+                                            Focusable="False"
+                                            IsTabStop="False"
+                                            OverridesDefaultStyle="True">
                                             <RepeatButton.Template>
                                                 <ControlTemplate TargetType="RepeatButton">
                                                     <Border Background="Transparent" />
@@ -100,7 +108,11 @@
                                         </RepeatButton>
                                     </Track.IncreaseRepeatButton>
                                     <Track.Thumb>
-                                        <Thumb Width="12" Height="12" Focusable="False" OverridesDefaultStyle="True">
+                                        <Thumb
+                                            Width="12"
+                                            Height="12"
+                                            Focusable="False"
+                                            OverridesDefaultStyle="True">
                                             <Thumb.Template>
                                                 <ControlTemplate TargetType="Thumb">
                                                     <Ellipse
