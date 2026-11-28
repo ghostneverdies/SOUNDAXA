@@ -49,7 +49,6 @@ public partial class MainWindow : FluentWindow
 
     private bool loadingMyinstants, myinstantsSoundActive, moreInstants, resettingInstants, youtubePlaying;
     private uint webCapturePid;
-    // WebView endpoint routing state removed.
     private CancellationTokenSource? myinstantsPlayback, myinstantsSearch;
     private readonly CancellationTokenSource instantsLifetime = new();
     private readonly HashSet<string> addingInstants = new();
@@ -89,7 +88,6 @@ public partial class MainWindow : FluentWindow
             DisposeMyinstants();
             try { library.Dispose(); } catch (Exception ex) { Debug.WriteLine(ex); }
             AudioRouter.Failed -= RouterFailed;
-            // WebView endpoint routing removed.
             AudioRouter.Shutdown();
             try { YouTubeWeb?.Dispose(); } catch { }
             try { CleanupWebViewUserData(); } catch { }
@@ -385,8 +383,6 @@ public partial class MainWindow : FluentWindow
 
     private void ApplyYouTubeVolume()
     {
-        // YouTube/WebView2 audio is captured and routed directly by the native router.
-        // It is intentionally not controlled by app broadcast/listening/hear-sounds sliders.
     }
 
     private async Task EnsureWebCapture()
@@ -423,9 +419,7 @@ public partial class MainWindow : FluentWindow
         catch (Exception ex) { webCapturePid = 0; Dbg.Log("web", $"EnsureWebCapture ex: {ex}"); Debug.WriteLine(ex); }
     }
 
-    // WebView session muting removed: muting silences process-loopback capture.
 
-    // YouTube endpoint routing helpers removed intentionally: unreliable and caused stutter/freezes.
 
     private static HashSet<int> GetWebViewProcessIds(uint browserPid)
     {
@@ -484,7 +478,6 @@ public partial class MainWindow : FluentWindow
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Auto)] private static extern bool Process32Next(IntPtr hSnapshot, ref PROCESSENTRY32 lppe);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool CloseHandle(IntPtr hObject);
 
-    // WebView render-session diagnostics/routing helpers removed.
 
     private void Dismiss_Click(object sender, RoutedEventArgs e) => Notice.Visibility = Visibility.Collapsed;
     private void ShowNotice(string message) { if (closed) return; NoticeText.Text = message; Notice.Visibility = Visibility.Visible; AnimatePage(Notice, 8); }
@@ -1208,7 +1201,6 @@ public partial class MainWindow : FluentWindow
         var sv = GetMyinstantsGridScroll();
         if (sv == null) return null;
         if (sv.Content is VirtualizingWrapPanel p) return p;
-        // ItemsPresenter hosts panel
         if (sv.Content is ItemsPresenter presenter)
         {
             presenter.ApplyTemplate();
@@ -1219,7 +1211,7 @@ public partial class MainWindow : FluentWindow
     }
     private void MyinstantsResults_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var width = e.NewSize.Width - 12; // padding for scrollbar
+        var width = e.NewSize.Width - 12;
         const double gap = 12;
         const double minItem = 140;
         var columns = Math.Max(2, (int)(width / (minItem + gap)));

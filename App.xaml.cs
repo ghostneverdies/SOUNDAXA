@@ -8,7 +8,7 @@ namespace SOUNDAXA;
 
 public partial class App : Application
 {
-    private const int MinBuild = 19041; // Windows 10 2004, required for WASAPI process loopback capture
+    private const int MinBuild = 19041;
 
     protected override void OnStartup(StartupEventArgs args)
     {

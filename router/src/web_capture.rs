@@ -168,7 +168,6 @@ pub fn start(pid: u32, faults: Faults) -> std::result::Result<(devices::Stream, 
                         if let Ok(def) = WaveFormat::default_48k() {
                             candidates.push(def);
                         }
-                        // If process loopback requires a specific format, ask it.
                         {
                             let mut closest: *mut WAVEFORMATEX = std::ptr::null_mut();
                             let hr = client.IsFormatSupported(
@@ -177,7 +176,6 @@ pub fn start(pid: u32, faults: Faults) -> std::result::Result<(devices::Stream, 
                                 Some(&mut closest),
                             );
                             if hr == S_OK {
-                                // candidates[0] is supported, keep as-is
                             } else if hr == S_FALSE && !closest.is_null() {
                                 if let Ok(f) = WaveFormat::from_raw(closest) {
                                     candidates.insert(0, f);

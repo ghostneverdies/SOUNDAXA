@@ -323,7 +323,6 @@ pub(crate) fn run(
         }
         mic_active = current.mic_enabled;
         let mut peak = mixer.mix(&sound, &mic, current, &mut broadcast, &mut monitor);
-        // Web capture is mixed into broadcast output only. Monitor/local playback is handled by the source app to avoid double audio.
         let web_gain = current.broadcast;
         if web_gain > 0. {
             for i in 0..FRAMES {

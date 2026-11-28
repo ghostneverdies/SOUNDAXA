@@ -1014,7 +1014,7 @@ internal static class AudioPolicyConfig
             var hr2 = TrySet(processId, deviceId, clear: false);
             Dbg.Log("audiopolicy", $"SetDefaultEndpoint raw-fallback pid={processId} raw={deviceId} hr=0x{hr2:X8}");
             if (hr2 == 0) return true;
-            if (hr2 == E_INVALIDARG) return false; // PROCESS_NO_AUDIO / no session yet
+            if (hr2 == E_INVALIDARG) return false;
             Marshal.ThrowExceptionForHR(hr2);
         }
         if (hr == 0) return true;

@@ -72,8 +72,8 @@ impl WaveFormat {
         (*raw).Format.nAvgBytesPerSec = 48_000 * 8;
         (*raw).Format.cbSize = (size - std::mem::size_of::<WAVEFORMATEX>()) as u16;
         (*raw).Samples.wValidBitsPerSample = 32;
-        (*raw).dwChannelMask = 3; // stereo
-        (*raw).SubFormat = GUID::from_u128(0x00000003_0000_0010_8000_00aa00389b71); // IEEE float
+        (*raw).dwChannelMask = 3;
+        (*raw).SubFormat = GUID::from_u128(0x00000003_0000_0010_8000_00aa00389b71);
         Self::from_raw(raw as *mut WAVEFORMATEX)
     }
 
