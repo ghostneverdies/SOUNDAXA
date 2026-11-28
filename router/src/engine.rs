@@ -30,9 +30,21 @@ struct Streams {
 impl Default for Streams {
     fn default() -> Self {
         Self {
-            broadcast: None, monitor: None, microphone: None, reference: None, web: None,
-            broadcast_id: String::new(), monitor_id: String::new(), mic_id: String::new(), reference_id: String::new(),
-            broadcast_queue: None, monitor_queue: None, mic_queue: None, reference_queue: None, web_queue: None, web_pid: 0,
+            broadcast: None,
+            monitor: None,
+            microphone: None,
+            reference: None,
+            web: None,
+            broadcast_id: String::new(),
+            monitor_id: String::new(),
+            mic_id: String::new(),
+            reference_id: String::new(),
+            broadcast_queue: None,
+            monitor_queue: None,
+            mic_queue: None,
+            reference_queue: None,
+            web_queue: None,
+            web_pid: 0,
         }
     }
 }
@@ -171,7 +183,11 @@ pub(crate) fn run(
     let mut broadcast = mic;
     let mut monitor = mic;
     let mut reference = mic;
-    let mut pending_web: Option<(u32, mpsc::Receiver<std::result::Result<(devices::Stream, Capture), String>>, mpsc::Sender<Value>)> = None;
+    let mut pending_web: Option<(
+        u32,
+        mpsc::Receiver<std::result::Result<(devices::Stream, Capture), String>>,
+        mpsc::Sender<Value>,
+    )> = None;
     let mut deadline = Instant::now();
     loop {
         if let Some((pid, rx, reply)) = pending_web.take() {
@@ -185,7 +201,9 @@ pub(crate) fn run(
                 }
                 Ok(Err(error)) => {
                     crate::dlog!("engine", "pending web capture error pid={pid} err={error}");
-                    if streams.web_pid == pid { streams.web_pid = 0; }
+                    if streams.web_pid == pid {
+                        streams.web_pid = 0;
+                    }
                     let _ = reply.send(json!({"ok": false, "pid": pid, "error": error}));
                 }
                 Err(mpsc::TryRecvError::Empty) => {
@@ -193,7 +211,9 @@ pub(crate) fn run(
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
                     crate::dlog!("engine", "pending web capture disconnected pid={pid}");
-                    if streams.web_pid == pid { streams.web_pid = 0; }
+                    if streams.web_pid == pid {
+                        streams.web_pid = 0;
+                    }
                     let _ = reply.send(json!({"ok": false, "pid": pid, "error": "Web capture worker disconnected"}));
                 }
             }
@@ -208,7 +228,12 @@ pub(crate) fn run(
                     deadline = Instant::now();
                 }
                 Command::SetWebCapture(pid, reply) => {
-                    crate::dlog!("engine", "SetWebCapture cmd pid={pid} current_web_pid={} has_web={}", streams.web_pid, streams.web.is_some());
+                    crate::dlog!(
+                        "engine",
+                        "SetWebCapture cmd pid={pid} current_web_pid={} has_web={}",
+                        streams.web_pid,
+                        streams.web.is_some()
+                    );
                     if pid == 0 {
                         streams.web = None;
                         streams.web_queue = None;
@@ -227,7 +252,11 @@ pub(crate) fn run(
                             .name("SOUNDAXA web capture start".into())
                             .spawn(move || {
                                 let res = crate::web_capture::start(pid, faults);
-                                crate::dlog!("engine", "web_capture.start result ok={}", res.is_ok());
+                                crate::dlog!(
+                                    "engine",
+                                    "web_capture.start result ok={}",
+                                    res.is_ok()
+                                );
                                 let _ = tx.send(res);
                             })
                             .ok();
@@ -295,23 +324,41 @@ pub(crate) fn run(
         mic_active = current.mic_enabled;
         let mut peak = mixer.mix(&sound, &mic, current, &mut broadcast, &mut monitor);
         // Web capture is mixed into broadcast output only. Monitor/local playback is handled by the source app to avoid double audio.
-        for i in 0..FRAMES {
-            let w0 = crate::mixer::clean(web_buf[i][0]);
-            let w1 = crate::mixer::clean(web_buf[i][1]);
-            if w0 == 0. && w1 == 0. { continue; }
-            broadcast[i][0] = crate::mixer::clean(broadcast[i][0] + w0).clamp(-1., 1.);
-            broadcast[i][1] = crate::mixer::clean(broadcast[i][1] + w1).clamp(-1., 1.);
-            peak[0] = peak[0].max(broadcast[i][0].abs()).max(broadcast[i][1].abs());
+        let web_gain = current.broadcast;
+        if web_gain > 0. {
+            for i in 0..FRAMES {
+                let w0 = crate::mixer::clean(web_buf[i][0]) * web_gain;
+                let w1 = crate::mixer::clean(web_buf[i][1]) * web_gain;
+                if w0 == 0. && w1 == 0. {
+                    continue;
+                }
+                broadcast[i][0] = crate::mixer::clean(broadcast[i][0] + w0).clamp(-1., 1.);
+                broadcast[i][1] = crate::mixer::clean(broadcast[i][1] + w1).clamp(-1., 1.);
+                peak[0] = peak[0]
+                    .max(broadcast[i][0].abs())
+                    .max(broadcast[i][1].abs());
+            }
         }
         {
             use std::sync::atomic::{AtomicU64, Ordering};
             static LAST_PEAK_LOG: AtomicU64 = AtomicU64::new(0);
-            let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+            let now_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
             let last = LAST_PEAK_LOG.load(Ordering::Relaxed);
             if now_ms.saturating_sub(last) >= 1000 {
                 LAST_PEAK_LOG.store(now_ms, Ordering::Relaxed);
                 let web_frames = crate::web_capture::capture_frames();
-                crate::dlog!("engine", "mix peak_bcast={:.4} peak_monitor={:.4} web_frames={} bcast_level={} hear={}", peak[0], peak[1], web_frames, current.broadcast, current.hear_sounds);
+                crate::dlog!(
+                    "engine",
+                    "mix peak_bcast={:.4} peak_monitor={:.4} web_frames={} bcast_level={} hear={}",
+                    peak[0],
+                    peak[1],
+                    web_frames,
+                    current.broadcast,
+                    current.hear_sounds
+                );
             }
         }
         *peaks.lock().unwrap_or_else(|e| e.into_inner()) =
