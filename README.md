@@ -15,7 +15,7 @@ GHO5T is not affiliated with My Instants or YouTube. Streaming copyrighted music
 ## Audio behavior
 
 - Local soundboard and microphone routing follow the app's Broadcast/Listening/Hear-sounds controls.
-- Audio played in the YouTube tab is routed through the app's audio output path for VB-CABLE/listening, but its volume is not controlled by the Broadcast/Listening/Hear-sounds sliders. Use **Stop all** to stop YouTube playback.
+- Audio played in the YouTube tab is routed through the app's audio output path to VB-CABLE. Its volume follows the **Broadcast** control, but it is not affected by **Listening** / **Hear sounds** controls. Use **Stop all** to stop YouTube playback.
 
 ## Requirements
 
