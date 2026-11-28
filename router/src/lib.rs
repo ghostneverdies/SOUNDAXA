@@ -70,12 +70,19 @@ pub extern "C" fn sd_create(source: Option<Source>) -> *mut Router {
         let faults = Arc::new(Mutex::new(Vec::new()));
         let peaks = Arc::new(Mutex::new([0.; 5]));
         let web_audio = Arc::new(Mutex::new(crate::mixer::AudioQueue::new(48_000)));
-        let (l, f, p, w) = (levels.clone(), faults.clone(), peaks.clone(), web_audio.clone());
+        let (l, f, p, w) = (
+            levels.clone(),
+            faults.clone(),
+            peaks.clone(),
+            web_audio.clone(),
+        );
         let worker = thread::Builder::new()
             .name("SOUNDAXA mixer".into())
             .spawn(move || {
-                if catch_unwind(AssertUnwindSafe(|| run(receiver, source, l, f.clone(), p, w)))
-                    .is_err()
+                if catch_unwind(AssertUnwindSafe(|| {
+                    run(receiver, source, l, f.clone(), p, w)
+                }))
+                .is_err()
                 {
                     if let Ok(mut faults) = f.lock() {
                         faults.push("The native audio mixer stopped unexpectedly.".into());
@@ -169,7 +176,11 @@ pub unsafe extern "C" fn sd_status(router: *mut Router) -> *mut c_char {
 #[no_mangle]
 pub unsafe extern "C" fn sd_set_web_capture(router: *mut Router, pid: u32) -> *mut c_char {
     guarded(|| {
-        crate::dlog!("ffi", "sd_set_web_capture pid={pid} router_null={}", router.is_null());
+        crate::dlog!(
+            "ffi",
+            "sd_set_web_capture pid={pid} router_null={}",
+            router.is_null()
+        );
         let router = router.as_ref().ok_or("Audio router is not running.")?;
         let (send, receive) = mpsc::channel();
         router
@@ -179,7 +190,14 @@ pub unsafe extern "C" fn sd_set_web_capture(router: *mut Router, pid: u32) -> *m
         let result = receive
             .recv_timeout(Duration::from_secs(15))
             .map_err(|_| "Web audio capture took too long to respond.".to_string());
-        crate::dlog!("ffi", "sd_set_web_capture result {:?}", result.as_ref().map(|v| v.to_string()).map_err(|e| e.clone()));
+        crate::dlog!(
+            "ffi",
+            "sd_set_web_capture result {:?}",
+            result
+                .as_ref()
+                .map(|v| v.to_string())
+                .map_err(|e| e.clone())
+        );
         result
     })
 }
@@ -197,4 +215,3 @@ pub unsafe extern "C" fn sd_destroy(router: *mut Router) {
         }
     }));
 }
-
