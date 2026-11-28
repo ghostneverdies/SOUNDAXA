@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -30,6 +31,7 @@ public partial class MainWindow : FluentWindow
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly DispatcherTimer timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly DispatcherTimer saveTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
+    private readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private List<SoundPad> visiblePads = new();
     private List<SoundPad> playingPads = new();
     private bool ready, closed, importing, showingYouTube, showingMyinstants, allowClose;
@@ -40,7 +42,7 @@ public partial class MainWindow : FluentWindow
     private IInputElement? previousFocus;
 
     private AudioDevice[] audioDevices = Array.Empty<AudioDevice>();
-    private bool routingBusy, routingControls, broadcastConnected, listeningConnected, routingNeedsReconnect, cableMissing;
+    private bool routingBusy, routingControls, broadcastConnected, listeningConnected, routingNeedsReconnect, cableMissing, microphoneConnected;
     private int meterTick;
     private RoutingWindow? routingWindow;
     private const string CableDownload = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip";
@@ -51,7 +53,7 @@ public partial class MainWindow : FluentWindow
     private CancellationTokenSource? myinstantsPlayback, myinstantsSearch;
     private readonly CancellationTokenSource instantsLifetime = new();
     private readonly HashSet<string> addingInstants = new();
-    private List<InstantSound> instantSounds = new();
+    private ObservableCollection<InstantSound> instantSounds = new();
     private int instantsPage = 1, instantsVersion;
     private string instantQuery = "", myinstantsSoundUrl = "", myinstantsSoundTitle = "";
     private readonly PlaybackCursor instantCursor = new();
@@ -69,6 +71,7 @@ public partial class MainWindow : FluentWindow
         PreviewMouseDown += (_, _) => scrolling.Reset();
         timer.Tick += (_, _) => SamplePlayback();
         saveTimer.Tick += (_, _) => { saveTimer.Stop(); Save(); };
+        searchTimer.Tick += (_, _) => { searchTimer.Stop(); RefreshPads(); };
         library.PlaybackError += message => Dispatcher.BeginInvoke(new Action(() => ShowNotice(message)));
         AudioRouter.Failed += RouterFailed;
         Closing += (_, e) =>
@@ -150,6 +153,7 @@ public partial class MainWindow : FluentWindow
     {
         if (!ready) return;
         RefreshPads();
+        ApplyMyinstantsDensity();
         if (instantSounds.Count > 0) RefreshSavedInstants();
     }
 
@@ -157,21 +161,19 @@ public partial class MainWindow : FluentWindow
     {
         if (!ready) return;
         var query = SearchBox.Text.Trim();
-        visiblePads = new List<SoundPad>();
-        for (var b = 0; b < library.State.Boards.Count; b++)
+        var next = new List<SoundPad>(visiblePads.Count > 0 ? visiblePads.Count : 64);
+        var board = library.Offline;
+        foreach (var clip in board.Sounds)
         {
-            var board = library.State.Boards[b];
-            foreach (var clip in board.Sounds)
-            {
-                if (clip.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                visiblePads.Add(new SoundPad(clip, board, b, visiblePads.Count, library.State.Compact, library.State.LoopAll));
-            }
+            if (query.Length > 0 && clip.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            next.Add(new SoundPad(clip, board, 0, next.Count, library.State.Compact, library.State.LoopAll));
         }
+        visiblePads = next;
         Pads.ItemsSource = visiblePads;
         CompactDivider.Visibility = visiblePads.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         var split = (visiblePads.Count + 1) / 2;
-        LeftPads.ItemsSource = visiblePads.Take(split).ToList();
-        RightPads.ItemsSource = visiblePads.Skip(split).ToList();
+        LeftPads.ItemsSource = visiblePads.Take(split).ToArray();
+        RightPads.ItemsSource = visiblePads.Skip(split).ToArray();
         ApplyDensity();
         var soundCount = visiblePads.Count;
         SearchBox.PlaceholderText = $"Click here to search across {soundCount} soundboard{(soundCount == 1 ? "" : "s")}";
@@ -184,13 +186,26 @@ public partial class MainWindow : FluentWindow
     private void SamplePlayback()
     {
         if (!ready || closed) return;
-        var snapshot = library.Playback().ToDictionary(p => p.Id);
-        snapshot.TryGetValue("myinstants-preview", out var instantPlayback); UpdateMyinstantsPlayback(instantPlayback);
+        var positions = library.Playback();
+        PlaybackPosition? instantPlayback = null;
+        var hasLocalPlayback = false;
+        foreach (var p in positions)
+        {
+            if (p.Id == "myinstants-preview") instantPlayback = p;
+            else hasLocalPlayback = true;
+        }
+        UpdateMyinstantsPlayback(instantPlayback);
         var now = clock.Elapsed.TotalSeconds;
-        foreach (var pad in visiblePads) { snapshot.TryGetValue(pad.Id, out var position); pad.Sample(position, now); }
-        playingPads = visiblePads.Where(p => p.IsPlaying).ToList();
-        StopAllButton.IsEnabled = snapshot.Count > 0 || myinstantsPlayback != null || youtubePlaying;
-        // if (webCapturePid != 0) SuppressWebViewAudioSessions(webCapturePid);
+        var playing = playingPads;
+        playing.Clear();
+        foreach (var pad in visiblePads)
+        {
+            PlaybackPosition? position = null;
+            for (var i = 0; i < positions.Length; i++) if (positions[i].Id == pad.Id) { position = positions[i]; break; }
+            pad.Sample(position, now);
+            if (pad.IsPlaying) playing.Add(pad);
+        }
+        StopAllButton.IsEnabled = hasLocalPlayback || instantPlayback != null || myinstantsPlayback != null || youtubePlaying;
         UpdateRoutingMeters();
     }
 
@@ -211,7 +226,7 @@ public partial class MainWindow : FluentWindow
         try { library.Toggle((string)((Button)sender).Tag); SamplePlayback(); }
         catch (Exception ex) { ShowNotice(ex.Message); }
     }
-    private void Search_Changed(object sender, TextChangedEventArgs e) { scrolling.Reset(); PadScroll?.ScrollToTop(); RefreshPads(); }
+    private void Search_Changed(object sender, TextChangedEventArgs e) { scrolling.Reset(); PadScroll?.ScrollToTop(); searchTimer.Stop(); searchTimer.Start(); }
     private void Pads_SizeChanged(object sender, SizeChangedEventArgs e) => ResizePads();
     private void ResizePads()
     {
@@ -256,10 +271,46 @@ public partial class MainWindow : FluentWindow
     {
         CompactLists.Visibility = library.State.Compact ? Visibility.Visible : Visibility.Collapsed;
         Pads.Visibility = library.State.Compact ? Visibility.Collapsed : Visibility.Visible;
-        DensityIcon.Text = library.State.Compact ? "\uE80A" : "\uE8FD";
+        DensityIcon.Text = library.State.Compact ? "\uE8FD" : "\uE80A";
         ResizePads(); scrolling.Reset(); PadScroll.ScrollToTop();
         AnimatePage(library.State.Compact ? CompactLists : Pads, 10);
     }
+
+    private void MyinstantsDensity_Click(object sender, RoutedEventArgs e) { library.State.MyinstantsCompact = !library.State.MyinstantsCompact; ApplyMyinstantsDensity(); QueueSave(); }
+
+    private readonly ObservableCollection<InstantSound> myinstantsLeft = new();
+    private readonly ObservableCollection<InstantSound> myinstantsRight = new();
+
+    private void ApplyMyinstantsDensity()
+    {
+        if (MyinstantsCompactScroll == null || MyinstantsResults == null) return;
+        var compact = library.State.MyinstantsCompact;
+        MyinstantsCompactScroll.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        MyinstantsResults.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        if (MyinstantsDensityIcon != null) MyinstantsDensityIcon.Text = compact ? "\uE8FD" : "\uE80A";
+        if (compact)
+        {
+            if (MyinstantsLeft.ItemsSource != myinstantsLeft) MyinstantsLeft.ItemsSource = myinstantsLeft;
+            if (MyinstantsRight.ItemsSource != myinstantsRight) MyinstantsRight.ItemsSource = myinstantsRight;
+            RebuildMyinstantsCompact();
+        }
+        else
+        {
+            if (MyinstantsLeft.ItemsSource == myinstantsLeft) MyinstantsLeft.ItemsSource = null;
+            if (MyinstantsRight.ItemsSource == myinstantsRight) MyinstantsRight.ItemsSource = null;
+            myinstantsLeft.Clear(); myinstantsRight.Clear();
+        }
+    }
+
+    private void RebuildMyinstantsCompact()
+    {
+        myinstantsLeft.Clear(); myinstantsRight.Clear();
+        var split = (instantSounds.Count + 1) / 2;
+        for (var i = 0; i < instantSounds.Count; i++) (i < split ? myinstantsLeft : myinstantsRight).Add(instantSounds[i]);
+        MyinstantsCompactDivider.Visibility = instantSounds.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+
     private void Volume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (MasterLabel == null) return;
@@ -343,7 +394,7 @@ public partial class MainWindow : FluentWindow
         try
         {
             var core = YouTubeWeb?.CoreWebView2;
-            Dbg.Log("web", $"EnsureWebCapture core={(core!=null)} running={AudioRouter.IsRunning} webCapturePid={webCapturePid}");
+            Dbg.Log("web", $"EnsureWebCapture core={(core != null)} running={AudioRouter.IsRunning} webCapturePid={webCapturePid}");
             if (core == null || !AudioRouter.IsRunning) return;
             var pid = core.BrowserProcessId;
             Dbg.Log("web", $"EnsureWebCapture BrowserProcessId={pid}");
@@ -500,7 +551,7 @@ public partial class MainWindow : FluentWindow
         SoundboardPanel.Visibility = SoundsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         YouTubePanel.Visibility = showingYouTube ? Visibility.Visible : Visibility.Collapsed;
         MyinstantsPanel.Visibility = showingMyinstants ? Visibility.Visible : Visibility.Collapsed;
-        scrolling.Reset(); MyinstantsScroll.ScrollToTop(); PadScroll.ScrollToTop();
+        scrolling.Reset(); MyinstantsCompactScroll?.ScrollToTop(); GetMyinstantsGridScroll()?.ScrollToTop(); PadScroll.ScrollToTop();
         var panel = showingMyinstants ? MyinstantsPanel : showingYouTube ? YouTubePanel : SoundboardPanel;
         if (!ReferenceEquals(previous, panel)) { Notice.Visibility = Visibility.Collapsed; AnimatePage(panel, 20); }
         if (showingMyinstants) await LoadMyinstants();
@@ -632,10 +683,11 @@ public partial class MainWindow : FluentWindow
             audioDevices = await Task.Run(AudioRouter.Devices);
             if (closed) return;
             SelectInitialDevices(settings);
-            var result = await Task.Run(() => AudioRouter.Configure(settings));
+            var effective = EffectiveRoutingSettings();
+            var result = await Task.Run(() => AudioRouter.Configure(effective));
             if (closed) return;
             ApplyRoutingResult(result);
-            AudioRouter.SetLevels(library.State.Volume, settings);
+            AudioRouter.SetLevels(library.State.Volume, effective);
             QueueSave();
             if (!audioDevices.Any(d => !d.Input && d.IsCable)) ShowCableWarning();
         }
@@ -650,8 +702,12 @@ public partial class MainWindow : FluentWindow
         if (string.IsNullOrEmpty(settings.BroadcastDevice)) settings.BroadcastDevice = audioDevices.FirstOrDefault(d => !d.Input && d.IsCable)?.Id ?? "";
         if (string.IsNullOrEmpty(settings.ListeningDevice) || !audioDevices.Any(d => !d.Input && !d.IsCable && d.Id == settings.ListeningDevice))
             settings.ListeningDevice = audioDevices.FirstOrDefault(d => !d.Input && !d.IsCable && d.IsDefault)?.Id ?? audioDevices.FirstOrDefault(d => !d.Input && !d.IsCable)?.Id ?? settings.ListeningDevice;
-        if (string.IsNullOrEmpty(settings.MicrophoneDevice) || !audioDevices.Any(d => d.Input && !d.IsCable && d.Id == settings.MicrophoneDevice))
-            settings.MicrophoneDevice = audioDevices.FirstOrDefault(d => d.Input && !d.IsCable && d.IsDefault)?.Id ?? audioDevices.FirstOrDefault(d => d.Input && !d.IsCable)?.Id ?? "";
+        microphoneConnected = settings.MicrophoneDevice.Length > 0 && audioDevices.Any(d => d.Input && !d.IsCable && d.Id == settings.MicrophoneDevice);
+        if (settings.MicrophoneDevice.Length == 0)
+        {
+            settings.MicrophoneEnabled = false;
+            settings.HearMicrophone = false;
+        }
     }
     private void ShowCableWarning()
     {
@@ -670,7 +726,12 @@ public partial class MainWindow : FluentWindow
     {
         broadcastConnected = (bool?)result["broadcast"] == true;
         listeningConnected = (bool?)result["monitor"] == true;
-        if (library.State.Audio.MicrophoneEnabled && (bool?)result["microphone"] != true) library.State.Audio.MicrophoneEnabled = false;
+        var settings = library.State.Audio;
+        var micRequested = settings.MicrophoneDevice.Length > 0;
+        var micPresent = micRequested && audioDevices.Any(d => d.Input && !d.IsCable && d.Id == settings.MicrophoneDevice);
+        var micOk = (bool?)result["microphone"] == true;
+        microphoneConnected = micRequested && micPresent && micOk;
+        if (micRequested && !micPresent) microphoneConnected = false;
         var message = (string?)result["message"];
         routingNeedsReconnect = !string.IsNullOrEmpty(message);
         if (!string.IsNullOrEmpty(message)) ShowNotice(message!);
@@ -680,33 +741,93 @@ public partial class MainWindow : FluentWindow
         if (!ready) return;
         routingControls = true;
         var settings = library.State.Audio;
+        var micConfigured = settings.MicrophoneDevice.Length > 0;
+        var micAvailable = micConfigured && microphoneConnected;
         ListeningVolume.Value = settings.ListeningVolume * 100;
         MicrophoneToggle.IsChecked = settings.MicrophoneEnabled;
         HearSoundsToggle.IsChecked = settings.HearSounds;
         HearMicToggle.IsChecked = settings.HearMicrophone;
-        HearMicToggle.IsEnabled = settings.MicrophoneEnabled && !routingBusy;
-        MicrophoneToggle.IsEnabled = HearSoundsToggle.IsEnabled = AudioSettingsButton.IsEnabled = !routingBusy;
+        MicrophoneToggle.IsEnabled = micAvailable && !routingBusy;
+        HearMicToggle.IsEnabled = micAvailable && settings.MicrophoneEnabled && !routingBusy;
+        HearSoundsToggle.IsEnabled = AudioSettingsButton.IsEnabled = !routingBusy;
+        var danger = (Brush)(Application.Current.Resources["DangerBrush"] ?? Brushes.IndianRed);
+        var muted = (Brush)(Application.Current.Resources["MutedBrush"] ?? Brushes.Gray);
+        var dimGreen = new SolidColorBrush(Color.FromRgb(0x8F, 0xB8, 0x9B));
+        MicrophoneToggle.Opacity = 1;
+        HearMicToggle.Opacity = 1;
+        if (micConfigured && !micAvailable)
+        {
+            MicrophoneToggle.Foreground = settings.MicrophoneEnabled ? dimGreen : muted;
+            HearMicToggle.Foreground = settings.HearMicrophone ? dimGreen : muted;
+        }
+        else
+        {
+            MicrophoneToggle.ClearValue(Control.ForegroundProperty);
+            HearMicToggle.ClearValue(Control.ForegroundProperty);
+        }
         if (cableMissing)
         {
             RoutingStatus.Text = "VB-CABLE not connected";
-            RoutingStatus.Foreground = (Brush)(Application.Current.Resources["DangerBrush"] ?? Brushes.IndianRed);
+            RoutingStatus.Foreground = danger;
+        }
+        else if (micConfigured && !micAvailable)
+        {
+            RoutingStatus.Text = "Microphone disconnected";
+            RoutingStatus.Foreground = danger;
         }
         else
         {
             RoutingStatus.Text = routingBusy ? "Connecting audio…" : broadcastConnected ? "VB-CABLE connected" : "Broadcast unavailable";
-            RoutingStatus.Foreground = (Brush)(Application.Current.Resources["MutedBrush"] ?? Brushes.Gray);
+            RoutingStatus.Foreground = muted;
         }
         routingControls = false;
     }
+    private bool MicAvailable => ready && library.State.Audio.MicrophoneDevice.Length > 0 && microphoneConnected;
+    private bool EffectiveMicEnabled => MicAvailable && library.State.Audio.MicrophoneEnabled;
+    private bool EffectiveHearMic => EffectiveMicEnabled && library.State.Audio.HearMicrophone;
+
+    private RoutingSettings EffectiveRoutingSettings()
+    {
+        var s = library.State.Audio;
+        return new RoutingSettings
+        {
+            BroadcastDevice = s.BroadcastDevice,
+            ListeningDevice = s.ListeningDevice,
+            MicrophoneDevice = MicAvailable ? s.MicrophoneDevice : "",
+            ListeningVolume = s.ListeningVolume,
+            MicrophoneVolume = s.MicrophoneVolume,
+            MicrophoneEnabled = EffectiveMicEnabled,
+            HearSounds = s.HearSounds,
+            HearMicrophone = EffectiveHearMic,
+            NoiseCancellation = s.NoiseCancellation,
+            EchoCancellation = s.EchoCancellation
+        };
+    }
+
     private async void RoutingToggle_Click(object sender, RoutedEventArgs e)
     {
         if (!ready || routingBusy || routingControls) return;
         var settings = library.State.Audio;
-        settings.MicrophoneEnabled = MicrophoneToggle.IsChecked == true;
-        if (settings.MicrophoneEnabled && settings.MicrophoneDevice.Length == 0) { settings.MicrophoneEnabled = false; ShowNotice("No microphone is selected. Choose one in Audio settings."); }
-        settings.HearSounds = HearSoundsToggle.IsChecked == true;
-        settings.HearMicrophone = HearMicToggle.IsChecked == true;
-        AudioRouter.SetLevels(library.State.Volume, settings);
+        var micAvailable = settings.MicrophoneDevice.Length > 0 && microphoneConnected;
+        if (!micAvailable)
+        {
+            SetRoutingControls();
+            return;
+        }
+        if (ReferenceEquals(sender, MicrophoneToggle))
+        {
+            settings.MicrophoneEnabled = MicrophoneToggle.IsChecked == true;
+            if (!settings.MicrophoneEnabled) settings.HearMicrophone = false;
+        }
+        else if (ReferenceEquals(sender, HearSoundsToggle))
+        {
+            settings.HearSounds = HearSoundsToggle.IsChecked == true;
+        }
+        else if (ReferenceEquals(sender, HearMicToggle))
+        {
+            settings.HearMicrophone = HearMicToggle.IsChecked == true;
+        }
+        AudioRouter.SetLevels(library.State.Volume, EffectiveRoutingSettings());
         ApplyYouTubeVolume();
         await ReconnectRouting();
     }
@@ -717,16 +838,14 @@ public partial class MainWindow : FluentWindow
         {
             var settings = library.State.Audio;
             var reconnect = force || routingNeedsReconnect;
-            if (reconnect)
-            {
-                webCapturePid = 0;
-            }
-            var result = await Task.Run(() => AudioRouter.Configure(settings, reconnect));
+            if (reconnect) webCapturePid = 0;
+            var effective = EffectiveRoutingSettings();
+            var result = await Task.Run(() => AudioRouter.Configure(effective, reconnect));
             if (closed) return;
             ApplyRoutingResult(result);
             var hasCable = audioDevices.Any(d => !d.Input && d.IsCable);
             cableMissing = !hasCable;
-            AudioRouter.SetLevels(library.State.Volume, settings);
+            AudioRouter.SetLevels(library.State.Volume, effective);
             await EnsureWebCapture();
             ApplyYouTubeVolume();
             QueueSave();
@@ -766,26 +885,41 @@ public partial class MainWindow : FluentWindow
                     routingNeedsReconnect = true;
                     if (text.StartsWith("Broadcast")) broadcastConnected = false;
                     if (text.StartsWith("Listening")) listeningConnected = false;
-                    if (text.StartsWith("Microphone")) { library.State.Audio.MicrophoneEnabled = false; AudioRouter.SetLevels(library.State.Volume, library.State.Audio); }
+                    if (text.StartsWith("Microphone"))
+                    {
+                        microphoneConnected = false;
+                        AudioRouter.SetLevels(library.State.Volume, EffectiveRoutingSettings());
+                    }
                     ShowNotice(text); SetRoutingControls();
                 }
             }
-            if (cableMissing && meterTick % 20 == 0) _ = TryRecoverCable();
+            if ((cableMissing || (library.State.Audio.MicrophoneDevice.Length > 0 && !microphoneConnected)) && meterTick % 20 == 0) _ = TryRecoverDevices();
         }
         catch (Exception ex) { ShowNotice(ex.Message); }
     }
 
-    private async Task TryRecoverCable()
+    private async Task TryRecoverDevices()
     {
-        if (!cableMissing || routingBusy || closed) return;
+        if (routingBusy || closed) return;
+        var needCable = cableMissing;
+        var needMic = library.State.Audio.MicrophoneDevice.Length > 0 && !microphoneConnected;
+        if (!needCable && !needMic) return;
         try
         {
             var devices = await Task.Run(AudioRouter.Devices);
-            if (closed || !devices.Any(d => !d.Input && d.IsCable)) return;
+            if (closed) return;
+            var cableOk = devices.Any(d => !d.Input && d.IsCable);
+            var micOk = library.State.Audio.MicrophoneDevice.Length == 0 || devices.Any(d => d.Input && !d.IsCable && d.Id == library.State.Audio.MicrophoneDevice);
+            if (needCable && !cableOk && needMic && !micOk) return;
             audioDevices = devices;
-            cableMissing = false;
-            SelectInitialDevices(library.State.Audio);
-            await ReconnectRouting(true);
+            cableMissing = !cableOk;
+            var wasMicConnected = microphoneConnected;
+            microphoneConnected = micOk;
+            if ((needCable && cableOk) || (needMic && micOk) || wasMicConnected != micOk)
+                await ReconnectRouting(true);
+            else
+                SetRoutingControls();
+            if (routingWindow != null && routingWindow.IsLoaded) _ = routingWindow.RefreshDevicesFromOutside();
         }
         catch { }
     }
@@ -803,7 +937,7 @@ public partial class MainWindow : FluentWindow
             routingWindow.ApplyRequested += async updated =>
             {
                 library.State.Audio = updated;
-                AudioRouter.SetLevels(library.State.Volume, updated);
+                AudioRouter.SetLevels(library.State.Volume, EffectiveRoutingSettings());
                 await ReconnectRouting(true);
             };
             routingWindow.Closed += (_, _) => routingWindow = null;
@@ -953,19 +1087,48 @@ public partial class MainWindow : FluentWindow
         _ = EnsureWebView();
     }
 
-    private async Task LoadMyinstants() { if (!closed && instantSounds.Count == 0 && !loadingMyinstants) await FetchInstants(true); }
+    private async Task LoadMyinstants() { ApplyMyinstantsDensity(); if (!closed && instantSounds.Count == 0 && !loadingMyinstants) await FetchInstants(true); }
+    private System.Windows.Media.Animation.Storyboard? myinstantsLoadingStoryboard;
+
+    private void SetMyinstantsLoading(bool loading)
+    {
+        if (MyinstantsRefresh == null || MyinstantsRefreshRotation == null) return;
+        MyinstantsRefresh.IsEnabled = !loading;
+        if (loading)
+        {
+            if (myinstantsLoadingStoryboard == null)
+            {
+                myinstantsLoadingStoryboard = new System.Windows.Media.Animation.Storyboard();
+                var anim = new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever };
+                System.Windows.Media.Animation.Storyboard.SetTarget(anim, MyinstantsRefreshRotation);
+                System.Windows.Media.Animation.Storyboard.SetTargetProperty(anim, new PropertyPath(RotateTransform.AngleProperty));
+                myinstantsLoadingStoryboard.Children.Add(anim);
+            }
+            MyinstantsRefreshRotation.Angle = 0;
+            myinstantsLoadingStoryboard.Begin(this, true);
+        }
+        else
+        {
+            myinstantsLoadingStoryboard?.Stop(this);
+            MyinstantsRefreshRotation.Angle = 0;
+        }
+    }
+
     private async Task FetchInstants(bool reset)
     {
         if (closed || !ready || (!reset && (loadingMyinstants || !moreInstants))) return;
         if (reset)
         {
             myinstantsSearch?.Cancel(); instantsVersion++; instantsPage = 1;
-            instantQuery = MyinstantsQuery.Text.Trim(); instantSounds.Clear(); MyinstantsResults.ItemsSource = null;
-            scrolling.Reset(); MyinstantsScroll.ScrollToTop();
+            instantQuery = MyinstantsQuery.Text.Trim();
+            instantSounds = new ObservableCollection<InstantSound>();
+            myinstantsLeft.Clear(); myinstantsRight.Clear();
+            MyinstantsResults.ItemsSource = instantSounds;
+            scrolling.Reset(); MyinstantsCompactScroll?.ScrollToTop(); GetMyinstantsGridScroll()?.ScrollToTop();
         }
         var version = instantsVersion;
         var source = myinstantsSearch = CancellationTokenSource.CreateLinkedTokenSource(instantsLifetime.Token);
-        loadingMyinstants = true; MyinstantsLoading.Visibility = Visibility.Visible;
+        loadingMyinstants = true; SetMyinstantsLoading(true);
         MyinstantsEmpty.Visibility = instantSounds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         MyinstantsEmptyTitle.Text = "Finding sounds…"; MyinstantsEmptyDetail.Visibility = Visibility.Collapsed;
         MyinstantsStatus.Text = "Fetching sounds…";
@@ -976,10 +1139,26 @@ public partial class MainWindow : FluentWindow
             if (await Task.WhenAny(request, Task.Delay(25000, token)) != request) { source.Cancel(); throw new TimeoutException("Myinstants is taking too long to respond. Check your connection and retry."); }
             var page = await request;
             if (closed || version != instantsVersion) return;
+            if (MyinstantsResults.ItemsSource != instantSounds) MyinstantsResults.ItemsSource = instantSounds;
             var ids = new HashSet<string>(instantSounds.Select(s => s.AudioUrl));
-            var added = page.Where(s => ids.Add(s.AudioUrl)).ToArray();
-            instantSounds.AddRange(added); instantsPage++; moreInstants = added.Length > 0 && page.Length >= 20;
-            RefreshSavedInstants(); MyinstantsResults.ItemsSource = instantSounds.ToArray();
+            var newItems = new List<InstantSound>(page.Length);
+            foreach (var sound in page)
+            {
+                if (!ids.Add(sound.AudioUrl)) continue;
+                sound.IsSaved = library.Index.Contains(sound.AudioUrl, sound.Name);
+                sound.IsSaving = addingInstants.Contains(sound.AudioUrl);
+                newItems.Add(sound);
+            }
+            if (newItems.Count > 0)
+            {
+                var merged = new List<InstantSound>(instantSounds.Count + newItems.Count);
+                merged.AddRange(instantSounds);
+                merged.AddRange(newItems);
+                instantSounds = new ObservableCollection<InstantSound>(merged);
+                MyinstantsResults.ItemsSource = instantSounds;
+                if (library.State.MyinstantsCompact) RebuildMyinstantsCompact();
+            }
+            instantsPage++; moreInstants = newItems.Count > 0 && page.Length >= 20;
             MyinstantsEmpty.Visibility = instantSounds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             MyinstantsEmptyTitle.Text = "No matching sounds"; MyinstantsEmptyDetail.Visibility = Visibility.Collapsed;
             MyinstantsStatus.Text = $"{instantSounds.Count} sounds";
@@ -997,7 +1176,7 @@ public partial class MainWindow : FluentWindow
         finally
         {
             if (ReferenceEquals(myinstantsSearch, source)) myinstantsSearch = null;
-            if (!closed && version == instantsVersion) { loadingMyinstants = false; MyinstantsLoading.Visibility = Visibility.Collapsed; MyinstantsMore.IsEnabled = moreInstants; }
+            if (!closed && version == instantsVersion) { loadingMyinstants = false; SetMyinstantsLoading(false); MyinstantsMore.IsEnabled = moreInstants; }
             source.Dispose();
         }
     }
@@ -1010,16 +1189,47 @@ public partial class MainWindow : FluentWindow
     private async void MyinstantsScroll_Changed(object sender, ScrollChangedEventArgs e)
     {
         if (loadingMyinstants || e.VerticalChange <= 0) return;
-        if (MyinstantsScroll.ScrollableHeight - MyinstantsScroll.VerticalOffset < 220)
+        var sv = e.OriginalSource as ScrollViewer ?? sender as ScrollViewer;
+        if (sv == null) return;
+        if (sv.ScrollableHeight - sv.VerticalOffset < 220)
             await FetchInstants(false);
+    }
+
+    private ScrollViewer? GetMyinstantsGridScroll()
+    {
+        if (MyinstantsResults == null) return null;
+        if (VisualTreeHelper.GetChildrenCount(MyinstantsResults) == 0) MyinstantsResults.ApplyTemplate();
+        var border = VisualTreeHelper.GetChildrenCount(MyinstantsResults) > 0 ? VisualTreeHelper.GetChild(MyinstantsResults, 0) as Decorator : null;
+        return border?.Child as ScrollViewer;
+    }
+
+    private VirtualizingWrapPanel? GetMyinstantsGridPanel()
+    {
+        var sv = GetMyinstantsGridScroll();
+        if (sv == null) return null;
+        if (sv.Content is VirtualizingWrapPanel p) return p;
+        // ItemsPresenter hosts panel
+        if (sv.Content is ItemsPresenter presenter)
+        {
+            presenter.ApplyTemplate();
+            if (VisualTreeHelper.GetChildrenCount(presenter) > 0)
+                return VisualTreeHelper.GetChild(presenter, 0) as VirtualizingWrapPanel;
+        }
+        return null;
     }
     private void MyinstantsResults_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var width = e.NewSize.Width;
+        var width = e.NewSize.Width - 12; // padding for scrollbar
         const double gap = 12;
         const double minItem = 140;
         var columns = Math.Max(2, (int)(width / (minItem + gap)));
-        MyinstantsResults.Tag = Math.Max(minItem, Math.Floor(width / columns - gap));
+        var itemWidth = Math.Max(minItem, Math.Floor(width / columns - gap));
+        var panel = GetMyinstantsGridPanel();
+        if (panel != null)
+        {
+            if (Math.Abs(panel.ItemWidth - (itemWidth + gap)) >= 1) panel.ItemWidth = itemWidth + gap;
+            if (Math.Abs(panel.ItemHeight - 144) >= 1) panel.ItemHeight = 144;
+        }
     }
     private async void InstantPlay_Click(object sender, RoutedEventArgs e)
     {
@@ -1059,7 +1269,16 @@ public partial class MainWindow : FluentWindow
         catch (Exception ex) { if (!closed) ShowNotice("Could not save sound: " + ex.Message); }
         finally { addingInstants.Remove(sound.AudioUrl); sound.IsSaving = false; }
     }
-    private void RefreshSavedInstants() { foreach (var sound in instantSounds) { sound.IsSaved = library.Index.Contains(sound.AudioUrl, sound.Name); sound.IsSaving = addingInstants.Contains(sound.AudioUrl); } }
+    private void RefreshSavedInstants()
+    {
+        foreach (var sound in instantSounds)
+        {
+            var saved = library.Index.Contains(sound.AudioUrl, sound.Name);
+            var saving = addingInstants.Contains(sound.AudioUrl);
+            if (sound.IsSaved != saved) sound.IsSaved = saved;
+            if (sound.IsSaving != saving) sound.IsSaving = saving;
+        }
+    }
     private void UpdateMyinstantsPlayback(PlaybackPosition? playback)
     {
         var playing = playback != null;
@@ -1081,6 +1300,7 @@ public partial class MainWindow : FluentWindow
         for (var i = 0; i < instantSounds.Count; i++)
         {
             var sound = instantSounds[i];
+            if (!sound.IsPlaying && sound.Progress == 0) continue;
             var next = sound.IsPlaying ? progress : 0;
             if (Math.Abs(sound.Progress - next) > 0.002) sound.Progress = next;
         }
@@ -1265,6 +1485,12 @@ public sealed class RoutingWindow : FluentWindow
         listening = Combo(); Grid.SetRow(listening, 1); Grid.SetColumn(listening, 2);
         var mLabel = Label("Microphone", 8); Grid.SetRow(mLabel, 2); Grid.SetColumn(mLabel, 0); Grid.SetColumnSpan(mLabel, 3);
         microphone = Combo(); Grid.SetRow(microphone, 2); Grid.SetColumn(microphone, 0); Grid.SetColumnSpan(microphone, 3); microphone.Margin = new Thickness(0, 28, 0, 0);
+        microphone.SelectionChanged += (_, _) =>
+        {
+            var id = microphone.SelectedValue as string ?? "";
+            microphoneDevicePresent = id.Length > 0 && (microphone.ItemsSource as IEnumerable<AudioDevice>)?.Any(d => d.Id == id && !d.Name.StartsWith("Disconnected")) == true;
+            ApplyMicAvailability();
+        };
         deviceGrid.Children.Add(bLabel); deviceGrid.Children.Add(lLabel); deviceGrid.Children.Add(broadcast); deviceGrid.Children.Add(listening); deviceGrid.Children.Add(mLabel); deviceGrid.Children.Add(microphone);
         devicesCard.Child = Stack(new FrameworkElement[] { SectionTitle("Devices", 8), deviceGrid });
         body.Children.Add(devicesCard);
@@ -1278,6 +1504,8 @@ public sealed class RoutingWindow : FluentWindow
         micVolume.ValueChanged += (_, e) => micLabel.Text = $"{Math.Round(e.NewValue)}%";
         meter = new ProgressBar { Minimum = 0, Maximum = 1, Height = 3, Margin = new Thickness(0, 6, 0, 8), Foreground = (Brush)(Application.Current.Resources["SliderFillBrush"] ?? Brushes.LightGreen), Background = (Brush)(Application.Current.Resources["LineBrush"] ?? Brushes.DarkGray) };
         micEnabled = Cb("Enable microphone", settings.MicrophoneEnabled);
+        micEnabled.Checked += (_, _) => ApplyMicAvailability();
+        micEnabled.Unchecked += (_, _) => { if (hearMic != null) hearMic.IsChecked = false; ApplyMicAvailability(); };
         micCard.Child = Stack(new FrameworkElement[] { micHeader, micVolume, meter, micEnabled });
         body.Children.Add(micCard);
 
@@ -1379,6 +1607,8 @@ public sealed class RoutingWindow : FluentWindow
         return new Style(typeof(Slider));
     }
 
+    private bool microphoneDevicePresent;
+
     private async Task LoadDevices(bool forceRefresh)
     {
         refresh.IsEnabled = apply.IsEnabled = false; error.Text = "Finding audio devices…";
@@ -1390,11 +1620,54 @@ public sealed class RoutingWindow : FluentWindow
             var devices = forceRefresh ? await refreshDevices() : await Task.Run(getDevices);
             Fill(broadcast, devices.Where(d => !d.Input && d.IsCable), b, "Broadcast disabled");
             Fill(listening, devices.Where(d => !d.Input && !d.IsCable), l, "Listening disabled");
-            Fill(microphone, devices.Where(d => d.Input && !d.IsCable), m, "No microphone");
-            error.Text = "";
+            FillMicrophone(devices, m);
+            error.Text = microphoneDevicePresent || m.Length == 0 ? "" : "Selected microphone is disconnected. It will reconnect automatically when available.";
         }
         catch (Exception ex) { error.Text = ex.Message; }
         finally { refresh.IsEnabled = apply.IsEnabled = true; }
+    }
+
+    private void FillMicrophone(AudioDevice[] devices, string selected)
+    {
+        var available = devices.Where(d => d.Input && !d.IsCable).ToList();
+        var list = new[] { new AudioDevice { Name = "No microphone" } }.Concat(available).ToList();
+        if (selected.Length > 0 && !list.Any(d => d.Id == selected)) list.Add(new AudioDevice { Id = selected, Name = "Disconnected microphone" });
+        microphone.ItemsSource = list;
+        microphone.SelectedValue = selected.Length > 0 && list.Any(d => d.Id == selected) ? selected : "";
+        if (microphone.SelectedIndex < 0) microphone.SelectedIndex = 0;
+        UpdateMicrophoneState(available, selected);
+    }
+
+    private void UpdateMicrophoneState(List<AudioDevice> available, string selected)
+    {
+        microphoneDevicePresent = selected.Length > 0 && available.Any(d => d.Id == selected);
+        if (selected.Length > 0 && !microphoneDevicePresent)
+            microphone.Foreground = (Brush)(Application.Current.Resources["DangerBrush"] ?? Brushes.IndianRed);
+        else
+            microphone.ClearValue(Control.ForegroundProperty);
+        ApplyMicAvailability();
+    }
+
+    private void ApplyMicAvailability()
+    {
+        var selectedId = microphone.SelectedValue as string ?? "";
+        var available = selectedId.Length > 0 && microphoneDevicePresent;
+        micEnabled.IsEnabled = available;
+        hearMic.IsEnabled = available && micEnabled.IsChecked == true;
+        var dimGreen = new SolidColorBrush(Color.FromRgb(0x8F, 0xB8, 0x9B));
+        var muted = (Brush)(Application.Current.Resources["MutedBrush"] ?? Brushes.Gray);
+        if (!available)
+        {
+            micEnabled.Opacity = hearMic.Opacity = 1;
+            micEnabled.Foreground = micEnabled.IsChecked == true ? dimGreen : muted;
+            hearMic.Foreground = hearMic.IsChecked == true ? dimGreen : muted;
+        }
+        else
+        {
+            micEnabled.Opacity = hearMic.Opacity = 1;
+            micEnabled.ClearValue(Control.ForegroundProperty);
+            hearMic.ClearValue(Control.ForegroundProperty);
+        }
     }
 
     private static void Fill(ComboBox box, IEnumerable<AudioDevice> devices, string selected, string none)
@@ -1405,9 +1678,13 @@ public sealed class RoutingWindow : FluentWindow
         box.ItemsSource = list; box.SelectedValue = selected;
         if (box.SelectedIndex < 0)
         {
-            var fallback = available.FirstOrDefault(d => d.IsDefault) ?? available.FirstOrDefault();
-            box.SelectedValue = fallback?.Id ?? "";
-            if (box.SelectedIndex < 0) box.SelectedIndex = 0;
+            if (selected.Length > 0 && list.Any(d => d.Id == selected)) box.SelectedValue = selected;
+            else
+            {
+                var fallback = available.FirstOrDefault(d => d.IsDefault) ?? available.FirstOrDefault();
+                box.SelectedValue = fallback?.Id ?? "";
+                if (box.SelectedIndex < 0) box.SelectedIndex = 0;
+            }
         }
     }
 
@@ -1423,12 +1700,17 @@ public sealed class RoutingWindow : FluentWindow
         settings.NoiseCancellation = noise.IsChecked == true;
         settings.EchoCancellation = echo.IsChecked == true;
         if (settings.MicrophoneEnabled && settings.EchoCancellation && settings.ListeningDevice.Length == 0) { error.Text = "Select a listening device for echo cancellation, or turn echo cancellation off."; return; }
-        if (settings.MicrophoneEnabled && settings.MicrophoneDevice.Length == 0) { error.Text = "Select a microphone first."; return; }
         apply.IsEnabled = refresh.IsEnabled = false;
         try { if (ApplyRequested != null) await ApplyRequested(settings); Close(); }
         catch (Exception ex) { error.Text = ex.Message; apply.IsEnabled = refresh.IsEnabled = true; }
     }
 
     public void SetMeters(double microphone) => meter.Value = Math.Min(1, microphone);
+
+    public async Task RefreshDevicesFromOutside()
+    {
+        if (!IsLoaded) return;
+        await LoadDevices(true);
+    }
 }
 
