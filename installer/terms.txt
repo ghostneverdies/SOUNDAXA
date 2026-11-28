@@ -1,3 +1,5 @@
+Copyright (c) GHO5T 2026 - 20xx
+
 SOUNDAXA Terms of Use
 
 Last updated: April 28, 2026
@@ -27,6 +29,3 @@ TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, GHO5T SHALL NOT BE LIABLE FOR
 
 8. Updates and Changes
 GHO5T may update, change, or discontinue the Software or these terms at any time. Continued use of the Software after updated terms are made available constitutes acceptance of the updated terms where permitted by law.
-
-9. Contact
-For questions about these terms, contact: ghost@gho5t.com
