@@ -688,6 +688,18 @@ public partial class MainWindow : FluentWindow
         finally { routingBusy = false; if (!closed) SetRoutingControls(); }
     }
     private static float ValidGain(float gain, float fallback) => float.IsNaN(gain) || float.IsInfinity(gain) ? fallback : LibraryAudio.Clamp(gain, 0, 2);
+
+    private bool HasInputDevice(string id, AudioDevice[]? devices = null)
+    {
+        var list = devices ?? audioDevices;
+        return id.Length > 0 && list.Any(d => d.Input && !d.IsCable && d.Id == id);
+    }
+
+    private void SyncMicrophoneConnection(RoutingSettings settings, AudioDevice[]? devices = null)
+    {
+        microphoneConnected = HasInputDevice(settings.MicrophoneDevice, devices);
+    }
+
     private void SelectInitialDevices(RoutingSettings settings)
     {
         var hasCable = audioDevices.Any(d => !d.Input && d.IsCable);
@@ -695,7 +707,7 @@ public partial class MainWindow : FluentWindow
         if (string.IsNullOrEmpty(settings.BroadcastDevice)) settings.BroadcastDevice = audioDevices.FirstOrDefault(d => !d.Input && d.IsCable)?.Id ?? "";
         if (string.IsNullOrEmpty(settings.ListeningDevice) || !audioDevices.Any(d => !d.Input && !d.IsCable && d.Id == settings.ListeningDevice))
             settings.ListeningDevice = audioDevices.FirstOrDefault(d => !d.Input && !d.IsCable && d.IsDefault)?.Id ?? audioDevices.FirstOrDefault(d => !d.Input && !d.IsCable)?.Id ?? settings.ListeningDevice;
-        microphoneConnected = settings.MicrophoneDevice.Length > 0 && audioDevices.Any(d => d.Input && !d.IsCable && d.Id == settings.MicrophoneDevice);
+        SyncMicrophoneConnection(settings);
         if (settings.MicrophoneDevice.Length == 0)
         {
             settings.MicrophoneEnabled = false;
@@ -720,12 +732,17 @@ public partial class MainWindow : FluentWindow
         broadcastConnected = (bool?)result["broadcast"] == true;
         listeningConnected = (bool?)result["monitor"] == true;
         var settings = library.State.Audio;
-        var micRequested = settings.MicrophoneDevice.Length > 0;
-        var micPresent = micRequested && audioDevices.Any(d => d.Input && !d.IsCable && d.Id == settings.MicrophoneDevice);
+        var micPresent = HasInputDevice(settings.MicrophoneDevice);
+        var micEnabled = micPresent && settings.MicrophoneEnabled;
         var micOk = (bool?)result["microphone"] == true;
-        microphoneConnected = micRequested && micPresent && micOk;
-        if (micRequested && !micPresent) microphoneConnected = false;
+
+        // Device presence controls UI availability. Router success only controls whether the
+        // mic stream is currently active; it must not make a connected device look unplugged.
+        microphoneConnected = micPresent;
+        Dbg.Log("mic", $"result present={micPresent} enabled={micEnabled} routerOk={micOk}");
+
         var message = (string?)result["message"];
+        if (micEnabled && !micOk && string.IsNullOrEmpty(message)) message = "Microphone could not be opened.";
         routingNeedsReconnect = !string.IsNullOrEmpty(message);
         if (!string.IsNullOrEmpty(message)) ShowNotice(message!);
     }
@@ -830,6 +847,12 @@ public partial class MainWindow : FluentWindow
         try
         {
             var settings = library.State.Audio;
+            if (settings.MicrophoneDevice.Length > 0 && !microphoneConnected)
+            {
+                try { audioDevices = await Task.Run(AudioRouter.Devices); }
+                catch { }
+                SyncMicrophoneConnection(settings);
+            }
             var reconnect = force || routingNeedsReconnect;
             if (reconnect) webCapturePid = 0;
             var effective = EffectiveRoutingSettings();
@@ -879,10 +902,7 @@ public partial class MainWindow : FluentWindow
                     if (text.StartsWith("Broadcast")) broadcastConnected = false;
                     if (text.StartsWith("Listening")) listeningConnected = false;
                     if (text.StartsWith("Microphone"))
-                    {
-                        microphoneConnected = false;
-                        AudioRouter.SetLevels(library.State.Volume, EffectiveRoutingSettings());
-                    }
+                        Dbg.Log("mic", $"fault: {text}");
                     ShowNotice(text); SetRoutingControls();
                 }
             }
@@ -896,19 +916,21 @@ public partial class MainWindow : FluentWindow
         if (routingBusy || closed) return;
         var needCable = cableMissing;
         var needMic = library.State.Audio.MicrophoneDevice.Length > 0 && !microphoneConnected;
-        if (!needCable && !needMic) return;
+        var needReconnect = routingNeedsReconnect;
+        if (!needCable && !needMic && !needReconnect) return;
         try
         {
             var devices = await Task.Run(AudioRouter.Devices);
             if (closed) return;
             var cableOk = devices.Any(d => !d.Input && d.IsCable);
-            var micOk = library.State.Audio.MicrophoneDevice.Length == 0 || devices.Any(d => d.Input && !d.IsCable && d.Id == library.State.Audio.MicrophoneDevice);
+            var micOk = HasInputDevice(library.State.Audio.MicrophoneDevice, devices);
+            Dbg.Log("mic", $"recover needCable={needCable} needMic={needMic} needReconnect={needReconnect} micOk={micOk}");
             if (needCable && !cableOk && needMic && !micOk) return;
             audioDevices = devices;
             cableMissing = !cableOk;
             var wasMicConnected = microphoneConnected;
             microphoneConnected = micOk;
-            if ((needCable && cableOk) || (needMic && micOk) || wasMicConnected != micOk)
+            if ((needCable && cableOk) || (needMic && micOk) || wasMicConnected != micOk || needReconnect)
                 await ReconnectRouting(true);
             else
                 SetRoutingControls();
@@ -930,6 +952,10 @@ public partial class MainWindow : FluentWindow
             routingWindow.ApplyRequested += async updated =>
             {
                 library.State.Audio = updated;
+                try { audioDevices = await Task.Run(AudioRouter.Devices); }
+                catch { }
+                SyncMicrophoneConnection(updated);
+                cableMissing = !audioDevices.Any(d => !d.Input && d.IsCable);
                 AudioRouter.SetLevels(library.State.Volume, EffectiveRoutingSettings());
                 await ReconnectRouting(true);
             };
