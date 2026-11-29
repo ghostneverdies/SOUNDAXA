@@ -906,7 +906,7 @@ public partial class MainWindow : FluentWindow
                     ShowNotice(text); SetRoutingControls();
                 }
             }
-            if ((cableMissing || (library.State.Audio.MicrophoneDevice.Length > 0 && !microphoneConnected)) && meterTick % 20 == 0) _ = TryRecoverDevices();
+            if ((cableMissing || library.State.Audio.MicrophoneDevice.Length > 0 || routingNeedsReconnect) && meterTick % 20 == 0) _ = TryRecoverDevices();
         }
         catch (Exception ex) { ShowNotice(ex.Message); }
     }
@@ -914,23 +914,27 @@ public partial class MainWindow : FluentWindow
     private async Task TryRecoverDevices()
     {
         if (routingBusy || closed) return;
+        var settings = library.State.Audio;
+        var micConfigured = settings.MicrophoneDevice.Length > 0;
         var needCable = cableMissing;
-        var needMic = library.State.Audio.MicrophoneDevice.Length > 0 && !microphoneConnected;
+        var needMic = micConfigured && !microphoneConnected;
         var needReconnect = routingNeedsReconnect;
-        if (!needCable && !needMic && !needReconnect) return;
+        if (!needCable && !micConfigured && !needReconnect) return;
         try
         {
             var devices = await Task.Run(AudioRouter.Devices);
             if (closed) return;
             var cableOk = devices.Any(d => !d.Input && d.IsCable);
-            var micOk = HasInputDevice(library.State.Audio.MicrophoneDevice, devices);
-            Dbg.Log("mic", $"recover needCable={needCable} needMic={needMic} needReconnect={needReconnect} micOk={micOk}");
+            var micOk = HasInputDevice(settings.MicrophoneDevice, devices);
+            Dbg.Log("mic", $"check needCable={needCable} needMic={needMic} needReconnect={needReconnect} present={micOk} was={microphoneConnected}");
             if (needCable && !cableOk && needMic && !micOk) return;
+            var wasCableMissing = cableMissing;
+            var wasMicConnected = microphoneConnected;
             audioDevices = devices;
             cableMissing = !cableOk;
-            var wasMicConnected = microphoneConnected;
+            if (!needReconnect && wasCableMissing == cableMissing && wasMicConnected == micOk) return;
             microphoneConnected = micOk;
-            if ((needCable && cableOk) || (needMic && micOk) || wasMicConnected != micOk || needReconnect)
+            if (needReconnect || wasCableMissing != cableMissing || wasMicConnected != micOk)
                 await ReconnectRouting(true);
             else
                 SetRoutingControls();
