@@ -12,7 +12,7 @@
     MinWidth="980"
     MinHeight="600"
     AllowDrop="True"
-    Background="{StaticResource CanvasBrush}"
+    Background="Transparent"
     DragOver="Window_DragOver"
     Drop="Window_Drop"
     ExtendsContentIntoTitleBar="True"
@@ -28,7 +28,7 @@
     TextOptions.TextFormattingMode="Display"
     TextOptions.TextRenderingMode="ClearType"
     UseLayoutRounding="True"
-    WindowBackdropType="None"
+    WindowBackdropType="Mica"
     WindowStartupLocation="Manual">
 
     <ui:FluentWindow.Resources>
@@ -48,6 +48,34 @@
             </Style>
 
             <Style
+                x:Key="AppCard"
+                BasedOn="{StaticResource {x:Type ui:Card}}"
+                TargetType="{x:Type ui:Card}">
+                <Setter Property="Border.CornerRadius" Value="10" />
+            </Style>
+
+            <Style
+                x:Key="AppCardSmall"
+                BasedOn="{StaticResource AppCard}"
+                TargetType="{x:Type ui:Card}">
+                <Setter Property="Border.CornerRadius" Value="8" />
+            </Style>
+
+            <Style
+                x:Key="AppCardLarge"
+                BasedOn="{StaticResource AppCard}"
+                TargetType="{x:Type ui:Card}">
+                <Setter Property="Border.CornerRadius" Value="16" />
+            </Style>
+
+            <Style
+                x:Key="AppCardRound"
+                BasedOn="{StaticResource AppCard}"
+                TargetType="{x:Type ui:Card}">
+                <Setter Property="Border.CornerRadius" Value="20" />
+            </Style>
+
+            <Style
                 x:Key="SubtleIconButton"
                 BasedOn="{StaticResource {x:Type ui:Button}}"
                 TargetType="ui:Button">
@@ -58,26 +86,6 @@
                 <Setter Property="CornerRadius" Value="7" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Background" Value="Transparent" />
-            </Style>
-
-            <Style
-                x:Key="PanelActionButton"
-                BasedOn="{StaticResource {x:Type ui:Button}}"
-                TargetType="ui:Button">
-                <Setter Property="MinHeight" Value="36" />
-                <Setter Property="Padding" Value="14,8" />
-                <Setter Property="CornerRadius" Value="8" />
-                <Setter Property="Appearance" Value="Secondary" />
-            </Style>
-
-            <Style
-                x:Key="DangerActionButton"
-                BasedOn="{StaticResource {x:Type ui:Button}}"
-                TargetType="ui:Button">
-                <Setter Property="MinHeight" Value="36" />
-                <Setter Property="Padding" Value="14,8" />
-                <Setter Property="CornerRadius" Value="8" />
-                <Setter Property="Appearance" Value="Danger" />
             </Style>
 
             <Style x:Key="NavigationTab" TargetType="ToggleButton">
@@ -116,58 +124,6 @@
                                 <Trigger Property="IsPressed" Value="True">
                                     <Setter TargetName="Shell" Property="Opacity" Value="0.92" />
                                 </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
-            <Style x:Key="BoardChip" TargetType="ToggleButton">
-                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-                <Setter Property="Cursor" Value="Hand" />
-                <Setter Property="Margin" Value="0,2,6,2" />
-                <Setter Property="MinHeight" Value="28" />
-                <Setter Property="Padding" Value="10,4" />
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="ToggleButton">
-                            <Border
-                                x:Name="Shell"
-                                Padding="{TemplateBinding Padding}"
-                                Background="{StaticResource SurfaceAltBrush}"
-                                BorderBrush="{StaticResource LineBrush}"
-                                BorderThickness="1"
-                                CornerRadius="8">
-                                <ContentPresenter VerticalAlignment="Center" />
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Shell" Property="Background" Value="#263141" />
-                                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-                                </Trigger>
-                                <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Shell" Property="Background" Value="#1E3328" />
-                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#4F8F67" />
-                                    <Setter Property="Foreground" Value="#DDF3E4" />
-                                </Trigger>
-                                <MultiTrigger>
-                                    <MultiTrigger.Conditions>
-                                        <Condition Property="IsEnabled" Value="False" />
-                                        <Condition Property="IsChecked" Value="True" />
-                                    </MultiTrigger.Conditions>
-                                    <Setter TargetName="Shell" Property="Background" Value="#18271F" />
-                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#355F46" />
-                                    <Setter TargetName="Shell" Property="Opacity" Value="0.72" />
-                                </MultiTrigger>
-                                <MultiTrigger>
-                                    <MultiTrigger.Conditions>
-                                        <Condition Property="IsEnabled" Value="False" />
-                                        <Condition Property="IsChecked" Value="False" />
-                                    </MultiTrigger.Conditions>
-                                    <Setter TargetName="Shell" Property="Opacity" Value="0.45" />
-                                </MultiTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -214,30 +170,6 @@
                                     <Setter TargetName="Shell" Property="Opacity" Value="0.45" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
-            <Style x:Key="SlimProgress" TargetType="ProgressBar">
-                <Setter Property="Height" Value="4" />
-                <Setter Property="Maximum" Value="1" />
-                <Setter Property="Background" Value="#2A3340" />
-                <Setter Property="Foreground" Value="{StaticResource SliderFillBrush}" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="ProgressBar">
-                            <Grid
-                                x:Name="ProgressTrack"
-                                Background="{TemplateBinding Background}"
-                                ClipToBounds="True">
-                                <Border x:Name="PART_Track" />
-                                <Border
-                                    x:Name="PART_Indicator"
-                                    HorizontalAlignment="Left"
-                                    Background="{TemplateBinding Foreground}"
-                                    CornerRadius="2" />
-                            </Grid>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
@@ -417,7 +349,7 @@
         </ResourceDictionary>
     </ui:FluentWindow.Resources>
 
-    <Grid Background="{StaticResource CanvasBrush}">
+    <Grid Background="{StaticResource MicaCanvasBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -428,7 +360,7 @@
             Grid.Row="0"
             Padding="12,0"
             ApplicationTheme="Dark"
-            Background="{StaticResource CanvasBrush}"
+            Background="Transparent"
             ButtonsForeground="#DCE4EF"
             ForceShutdown="False"
             Foreground="#AAB6C7">
@@ -449,13 +381,13 @@
             </Grid.RowDefinitions>
 
             <Grid Margin="0,0,0,8">
-                <Border
+                <ui:Card
                     Padding="2"
                     HorizontalAlignment="Left"
                     Background="#121720"
                     BorderBrush="{StaticResource LineBrush}"
                     BorderThickness="1"
-                    CornerRadius="8">
+                    Style="{StaticResource AppCardSmall}">
                     <StackPanel Orientation="Horizontal">
                         <ToggleButton
                             x:Name="SoundsTab"
@@ -475,7 +407,7 @@
                             Content="Myinstants"
                             Style="{StaticResource NavigationTab}" />
                     </StackPanel>
-                </Border>
+                </ui:Card>
             </Grid>
 
             <Grid x:Name="SoundboardPanel" Grid.Row="1">
@@ -484,13 +416,13 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Border
+                <ui:Card
                     Margin="0,0,0,8"
                     Padding="8"
-                    Background="{StaticResource SurfaceBrush}"
+                    Background="{StaticResource SurfaceMicaBrush}"
                     BorderBrush="{StaticResource LineBrush}"
                     BorderThickness="1"
-                    CornerRadius="10">
+                    Style="{StaticResource AppCard}">
                     <Grid x:Name="ToolbarGrid" SizeChanged="Toolbar_SizeChanged">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -554,15 +486,17 @@
                                 PressedBorderBrush="#63A87D" />
                         </WrapPanel>
                     </Grid>
-                </Border>
+                </ui:Card>
 
-                <Border
+                <ui:Card
                     Grid.Row="1"
                     Padding="8"
-                    Background="{StaticResource SurfaceBrush}"
+                    VerticalAlignment="Stretch"
+                    VerticalContentAlignment="Stretch"
+                    Background="{StaticResource SurfaceMicaBrush}"
                     BorderBrush="{StaticResource LineBrush}"
                     BorderThickness="1"
-                    CornerRadius="10">
+                    Style="{StaticResource AppCard}">
                     <Grid>
                         <ScrollViewer
                             x:Name="PadScroll"
@@ -690,20 +624,23 @@
                             Margin="24"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center">
-                            <Border
+                            <ui:Card
                                 Width="72"
                                 Height="72"
                                 Margin="0,0,0,20"
                                 HorizontalAlignment="Center"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                Padding="0"
                                 Background="#202833"
                                 BorderBrush="{StaticResource LineBrush}"
                                 BorderThickness="1"
-                                CornerRadius="20">
+                                Style="{StaticResource AppCardRound}">
                                 <ui:SymbolIcon
                                     FontSize="30"
                                     Foreground="#9FC2AE"
                                     Symbol="MusicNote224" />
-                            </Border>
+                            </ui:Card>
                             <TextBlock
                                 x:Name="EmptyTitle"
                                 HorizontalAlignment="Center"
@@ -726,31 +663,25 @@
                                 Padding="12,6"
                                 HorizontalAlignment="Center"
                                 Appearance="Primary"
-                                Background="#1E3328"
-                                BorderBrush="#4F8F67"
                                 Click="Import_Click"
-                                Content="+ Add your first sounds"
-                                CornerRadius="8"
-                                Foreground="#DDF3E4"
-                                MouseOverBackground="#254032"
-                                MouseOverBorderBrush="#63A87D"
-                                PressedBackground="#1A2C23"
-                                PressedBorderBrush="#63A87D" />
+                                Content="+ Add your first sounds" />
                         </StackPanel>
                     </Grid>
-                </Border>
+                </ui:Card>
             </Grid>
 
             <Grid
                 x:Name="YouTubePanel"
                 Grid.Row="1"
                 Visibility="Collapsed">
-                <Border
+                <ui:Card
                     Padding="8"
-                    Background="{StaticResource SurfaceBrush}"
+                    VerticalAlignment="Stretch"
+                    VerticalContentAlignment="Stretch"
+                    Background="{StaticResource SurfaceMicaBrush}"
                     BorderBrush="{StaticResource LineBrush}"
                     BorderThickness="1"
-                    CornerRadius="10">
+                    Style="{StaticResource AppCard}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -824,19 +755,21 @@
                             </Grid>
                         </Border>
                     </Grid>
-                </Border>
+                </ui:Card>
             </Grid>
 
             <Grid
                 x:Name="MyinstantsPanel"
                 Grid.Row="1"
                 Visibility="Collapsed">
-                <Border
+                <ui:Card
                     Padding="8"
-                    Background="{StaticResource SurfaceBrush}"
+                    VerticalAlignment="Stretch"
+                    VerticalContentAlignment="Stretch"
+                    Background="{StaticResource SurfaceMicaBrush}"
                     BorderBrush="{StaticResource LineBrush}"
                     BorderThickness="1"
-                    CornerRadius="10">
+                    Style="{StaticResource AppCard}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -1140,10 +1073,10 @@
                             </StackPanel>
                         </Grid>
                     </Grid>
-                </Border>
+                </ui:Card>
             </Grid>
 
-            <Border
+            <ui:Card
                 x:Name="Notice"
                 Grid.Row="2"
                 Margin="0,8,0,0"
@@ -1151,7 +1084,7 @@
                 Background="#2A2115"
                 BorderBrush="#7A5B2F"
                 BorderThickness="1"
-                CornerRadius="8"
+                Style="{StaticResource AppCardSmall}"
                 Visibility="Collapsed">
                 <DockPanel>
                     <ui:Button
@@ -1172,16 +1105,16 @@
                         Foreground="#F4DFC0"
                         TextWrapping="Wrap" />
                 </DockPanel>
-            </Border>
+            </ui:Card>
 
-            <Border
+            <ui:Card
                 Grid.Row="3"
                 Margin="0,8,0,0"
                 Padding="10,8"
-                Background="{StaticResource SurfaceBrush}"
+                Background="{StaticResource SurfaceMicaBrush}"
                 BorderBrush="{StaticResource LineBrush}"
                 BorderThickness="1"
-                CornerRadius="10">
+                Style="{StaticResource AppCard}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -1310,23 +1243,35 @@
                             </StackPanel>
                         </ui:Button>
                         <WrapPanel VerticalAlignment="Center">
-                            <ToggleButton
+                            <ui:ToggleSwitch
                                 x:Name="MicrophoneToggle"
+                                MinHeight="24"
+                                Margin="0,0,8,0"
                                 Click="RoutingToggle_Click"
                                 Content="Microphone"
-                                Style="{StaticResource BoardChip}" />
-                            <ToggleButton
+                                FontSize="11"
+                                OffContent=""
+                                OnContent="" />
+                            <ui:ToggleSwitch
                                 x:Name="HearSoundsToggle"
+                                MinHeight="24"
+                                Margin="0,0,8,0"
                                 Click="RoutingToggle_Click"
                                 Content="Hear sounds"
+                                FontSize="11"
                                 IsChecked="True"
-                                Style="{StaticResource BoardChip}" />
-                            <ToggleButton
+                                OffContent=""
+                                OnContent="" />
+                            <ui:ToggleSwitch
                                 x:Name="HearMicToggle"
+                                MinHeight="24"
+                                Margin="0,0,8,0"
                                 Click="RoutingToggle_Click"
                                 Content="Hear mic"
+                                FontSize="11"
                                 IsEnabled="False"
-                                Style="{StaticResource BoardChip}" />
+                                OffContent=""
+                                OnContent="" />
                             <ui:Button
                                 x:Name="AudioSettingsButton"
                                 MinHeight="28"
@@ -1348,7 +1293,7 @@
                         </WrapPanel>
                     </DockPanel>
                 </Grid>
-            </Border>
+            </ui:Card>
 
             <Grid
                 x:Name="DialogOverlay"
@@ -1356,16 +1301,16 @@
                 Background="#B30B1017"
                 PreviewKeyDown="Dialog_KeyDown"
                 Visibility="Collapsed">
-                <Border
+                <ui:Card
                     Width="440"
                     MaxHeight="560"
                     Padding="24"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
-                    Background="{StaticResource SurfaceBrush}"
+                    Background="{StaticResource SurfaceMicaBrush}"
                     BorderBrush="{StaticResource LineBrush}"
                     BorderThickness="1"
-                    CornerRadius="16">
+                    Style="{StaticResource AppCardLarge}">
                     <StackPanel>
                         <TextBlock
                             x:Name="DialogTitle"
@@ -1440,19 +1385,12 @@
                                 <ui:Button
                                     x:Name="DialogSave"
                                     Appearance="Primary"
-                                    Background="#1E3328"
-                                    BorderBrush="#4F8F67"
                                     Click="DialogSave_Click"
-                                    Content="Save"
-                                    Foreground="#DDF3E4"
-                                    MouseOverBackground="#254032"
-                                    MouseOverBorderBrush="#63A87D"
-                                    PressedBackground="#1A2C23"
-                                    PressedBorderBrush="#63A87D" />
+                                    Content="Save" />
                             </StackPanel>
                         </DockPanel>
                     </StackPanel>
-                </Border>
+                </ui:Card>
             </Grid>
 
             <tray:NotifyIcon
