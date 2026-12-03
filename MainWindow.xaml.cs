@@ -64,7 +64,7 @@ public partial class MainWindow : FluentWindow
 
     public MainWindow()
     {
-        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark, Wpf.Ui.Controls.WindowBackdropType.None, false);
+        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark, Wpf.Ui.Controls.WindowBackdropType.Mica, false);
         InitializeComponent();
         PreviewMouseWheel += scrolling.Wheel;
         PreviewMouseDown += (_, _) => scrolling.Reset();
@@ -762,13 +762,12 @@ public partial class MainWindow : FluentWindow
         HearSoundsToggle.IsEnabled = AudioSettingsButton.IsEnabled = !routingBusy;
         var danger = (Brush)(Application.Current.Resources["DangerBrush"] ?? Brushes.IndianRed);
         var muted = (Brush)(Application.Current.Resources["MutedBrush"] ?? Brushes.Gray);
-        var dimGreen = new SolidColorBrush(Color.FromRgb(0x8F, 0xB8, 0x9B));
         MicrophoneToggle.Opacity = 1;
         HearMicToggle.Opacity = 1;
         if (micConfigured && !micAvailable)
         {
-            MicrophoneToggle.Foreground = settings.MicrophoneEnabled ? dimGreen : muted;
-            HearMicToggle.Foreground = settings.HearMicrophone ? dimGreen : muted;
+            MicrophoneToggle.Foreground = muted;
+            HearMicToggle.Foreground = muted;
         }
         else
         {
@@ -1324,7 +1323,7 @@ public partial class MainWindow : FluentWindow
             var sound = instantSounds[i];
             if (!sound.IsPlaying && sound.Progress == 0) continue;
             var next = sound.IsPlaying ? progress : 0;
-            if (Math.Abs(sound.Progress - next) > 0.002) sound.Progress = next;
+            if (Math.Abs(sound.Progress - next) > 0.0000001) sound.Progress = next;
         }
     }
     private void DisposeMyinstants() { instantsLifetime.Cancel(); myinstantsSearch?.Cancel(); myinstantsPlayback?.Cancel(); }
@@ -1343,7 +1342,7 @@ public sealed class InstantSound : INotifyPropertyChanged
     public bool IsSaved { get => saved; set { saved = value; Changed(nameof(IsSaved)); Changed(nameof(CanAdd)); Changed(nameof(AddGlyph)); Changed(nameof(AddHint)); } }
     public bool IsSaving { get => saving; set { saving = value; Changed(nameof(CanAdd)); Changed(nameof(AddGlyph)); Changed(nameof(AddHint)); } }
     public bool IsPlaying { get => playing; set { if (playing == value) return; playing = value; Changed(nameof(IsPlaying)); Changed(nameof(PlayGlyph)); } }
-    public double Progress { get => progress; set { if (Math.Abs(progress - value) < .00001) return; progress = value; Changed(nameof(Progress)); } }
+    public double Progress { get => progress; set { if (Math.Abs(progress - value) < .0000001) return; progress = value; Changed(nameof(Progress)); } }
     public string PlayGlyph => playing ? "\uE71A" : "\uE768";
     public string AddGlyph => saving ? "\uE895" : saved ? "\uE73E" : "\uE896";
     public string AddHint => saving ? "Downloading…" : saved ? "Saved in offline library" : "Download to offline library";
@@ -1432,7 +1431,7 @@ public sealed class RoutingWindow : FluentWindow
     private Slider micVolume = null!;
     private TextBlock micLabel = null!, error = null!;
     private ProgressBar meter = null!;
-    private CheckBox micEnabled = null!, hearSounds = null!, hearMic = null!, noise = null!, echo = null!;
+    private Wpf.Ui.Controls.ToggleSwitch micEnabled = null!, hearSounds = null!, hearMic = null!, noise = null!, echo = null!;
     private Wpf.Ui.Controls.Button refresh = null!, apply = null!;
     public event Func<RoutingSettings, Task>? ApplyRequested;
 
@@ -1450,8 +1449,8 @@ public sealed class RoutingWindow : FluentWindow
         settings = JsonConvert.DeserializeObject<RoutingSettings>(JsonConvert.SerializeObject(original))!;
         Title = "Audio settings"; Width = 600; Height = 640; MinWidth = 520; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
-        ExtendsContentIntoTitleBar = true; WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.None;
-        Background = (Brush)Application.Current.Resources["CanvasBrush"];
+        ExtendsContentIntoTitleBar = true; WindowBackdropType = Wpf.Ui.Controls.WindowBackdropType.Mica;
+        Background = Brushes.Transparent;
         Foreground = (Brush)(Application.Current.Resources["AccentBrush"] ?? Brushes.White);
         FontFamily = (FontFamily)Application.Current.Resources["BodyFont"]; FontSize = 14;
         UseLayoutRounding = true; SnapsToDevicePixels = true;
@@ -1464,7 +1463,7 @@ public sealed class RoutingWindow : FluentWindow
     private void Build()
     {
         System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome { CaptionHeight = 0, GlassFrameThickness = new Thickness(0), ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = false });
-        var root = new Grid();
+        var root = new Grid { Background = (Brush)Application.Current.Resources["MicaCanvasBrush"] };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -1474,7 +1473,7 @@ public sealed class RoutingWindow : FluentWindow
             ShowMinimize = false,
             ShowMaximize = false,
             ForceShutdown = false,
-            Background = (Brush)Application.Current.Resources["CanvasBrush"],
+            Background = Brushes.Transparent,
             Foreground = (Brush)(Application.Current.Resources["MutedBrush"] ?? Brushes.Gray),
             ButtonsForeground = (Brush)(Application.Current.Resources["AccentBrush"] ?? Brushes.White)
         };
@@ -1514,7 +1513,7 @@ public sealed class RoutingWindow : FluentWindow
             ApplyMicAvailability();
         };
         deviceGrid.Children.Add(bLabel); deviceGrid.Children.Add(lLabel); deviceGrid.Children.Add(broadcast); deviceGrid.Children.Add(listening); deviceGrid.Children.Add(mLabel); deviceGrid.Children.Add(microphone);
-        devicesCard.Child = Stack(new FrameworkElement[] { SectionTitle("Devices", 8), deviceGrid });
+        devicesCard.Content = Stack(new FrameworkElement[] { SectionTitle("Devices", 8), deviceGrid });
         body.Children.Add(devicesCard);
 
         var micCard = Card(8);
@@ -1524,11 +1523,12 @@ public sealed class RoutingWindow : FluentWindow
         Grid.SetColumn(micLabel, 1); micHeader.Children.Add(micLabel);
         micVolume = new Slider { Minimum = 0, Maximum = 200, Value = settings.MicrophoneVolume * 100, SmallChange = 1, LargeChange = 10, Margin = new Thickness(0, 8, 0, 0), Style = MakeSliderStyle() };
         micVolume.ValueChanged += (_, e) => micLabel.Text = $"{Math.Round(e.NewValue)}%";
-        meter = new ProgressBar { Minimum = 0, Maximum = 1, Height = 3, Margin = new Thickness(0, 6, 0, 8), Foreground = (Brush)(Application.Current.Resources["SliderFillBrush"] ?? Brushes.LightGreen), Background = (Brush)(Application.Current.Resources["LineBrush"] ?? Brushes.DarkGray) };
+        meter = new ProgressBar { Minimum = 0, Maximum = 1, Margin = new Thickness(0, 6, 0, 8), Foreground = (Brush)(Application.Current.Resources["SliderFillBrush"] ?? Brushes.LightGreen), Background = (Brush)(Application.Current.Resources["LineBrush"] ?? Brushes.DarkGray) };
+        if (Application.Current.Resources["SlimProgress"] is Style meterStyle) meter.Style = meterStyle;
         micEnabled = Cb("Enable microphone", settings.MicrophoneEnabled);
         micEnabled.Checked += (_, _) => ApplyMicAvailability();
         micEnabled.Unchecked += (_, _) => { if (hearMic != null) hearMic.IsChecked = false; ApplyMicAvailability(); };
-        micCard.Child = Stack(new FrameworkElement[] { micHeader, micVolume, meter, micEnabled });
+        micCard.Content = Stack(new FrameworkElement[] { micHeader, micVolume, meter, micEnabled });
         body.Children.Add(micCard);
 
         var routingCard = Card(8);
@@ -1538,35 +1538,25 @@ public sealed class RoutingWindow : FluentWindow
         noise = Cb("Noise cancellation", settings.NoiseCancellation); noise.Margin = new Thickness(0, 0, 8, 0);
         echo = Cb("Echo cancellation", settings.EchoCancellation);
         checks.Children.Add(hearSounds); checks.Children.Add(hearMic); checks.Children.Add(noise); checks.Children.Add(echo);
-        routingCard.Child = Stack(new FrameworkElement[] { SectionTitle("Monitoring & processing", 8), checks });
+        routingCard.Content = Stack(new FrameworkElement[] { SectionTitle("Monitoring & processing", 8), checks });
         body.Children.Add(routingCard);
 
         error = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)new BrushConverter().ConvertFromString("#FFB4A8")!, Margin = new Thickness(0, 8, 0, 0), FontSize = 11 };
         body.Children.Add(error);
         scroll.Content = body; root.Children.Add(scroll);
 
-        var footer = new Border
-        {
-            Background = (Brush)(Application.Current.Resources["SurfaceBrush"] ?? Brushes.Black),
-            BorderBrush = (Brush)(Application.Current.Resources["LineBrush"] ?? Brushes.Gray),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(16, 10, 16, 10)
-        };
+        var footer = Card();
+        footer.Padding = new Thickness(16, 10, 16, 10);
+        footer.BorderThickness = new Thickness(0, 1, 0, 0);
+        footer.SetValue(Border.CornerRadiusProperty, new CornerRadius(0));
         Grid.SetRow(footer, 2);
         var f = new Grid(); f.ColumnDefinitions.Add(new ColumnDefinition()); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); f.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         refresh = Btn("Refresh devices"); refresh.HorizontalAlignment = HorizontalAlignment.Left; refresh.Click += async (_, _) => await LoadDevices(true); f.Children.Add(refresh);
         var cancel = Btn("Cancel"); cancel.Margin = new Thickness(8, 0, 8, 0); cancel.Click += (_, _) => Close(); Grid.SetColumn(cancel, 1); f.Children.Add(cancel);
         apply = Btn("Apply");
         apply.Appearance = Wpf.Ui.Controls.ControlAppearance.Primary;
-        apply.Background = (Brush)new BrushConverter().ConvertFromString("#1E3328")!;
-        apply.BorderBrush = (Brush)new BrushConverter().ConvertFromString("#4F8F67")!;
-        apply.Foreground = (Brush)new BrushConverter().ConvertFromString("#DDF3E4")!;
-        apply.MouseOverBackground = (Brush)new BrushConverter().ConvertFromString("#254032")!;
-        apply.MouseOverBorderBrush = (Brush)new BrushConverter().ConvertFromString("#63A87D")!;
-        apply.PressedBackground = (Brush)new BrushConverter().ConvertFromString("#1A2C23")!;
-        apply.PressedBorderBrush = (Brush)new BrushConverter().ConvertFromString("#63A87D")!;
         apply.Click += Apply_Click; Grid.SetColumn(apply, 2); f.Children.Add(apply);
-        footer.Child = f; root.Children.Add(footer);
+        footer.Content = f; root.Children.Add(footer);
         Content = root;
     }
 
@@ -1579,27 +1569,33 @@ public sealed class RoutingWindow : FluentWindow
         Margin = new Thickness(0, top, 0, 4)
     };
     private static ComboBox Combo() => new() { DisplayMemberPath = "Name", SelectedValuePath = "Id", MinHeight = 32, FontSize = 12 };
-    private static CheckBox Cb(string text, bool isChecked)
+    private static Wpf.Ui.Controls.ToggleSwitch Cb(string text, bool isChecked)
     {
-        return new CheckBox
+        return new Wpf.Ui.Controls.ToggleSwitch
         {
             Content = text,
             IsChecked = isChecked,
             FontSize = 12,
             Margin = new Thickness(0, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            OffContent = "",
+            OnContent = ""
         };
     }
     private static Grid TwoCol() { var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions[1].Width = new GridLength(1, GridUnitType.Star); g.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star); return g; }
-    private static Border Card(double top = 0) => new()
+    private static Wpf.Ui.Controls.Card Card(double top = 0)
     {
-        Margin = new Thickness(0, top, 0, 0),
-        Padding = new Thickness(14),
-        Background = (Brush)(Application.Current.Resources["SurfaceBrush"] ?? Brushes.Black),
-        BorderBrush = (Brush)(Application.Current.Resources["LineBrush"] ?? Brushes.Gray),
-        BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(10)
-    };
+        var card = new Wpf.Ui.Controls.Card
+        {
+            Margin = new Thickness(0, top, 0, 0),
+            Padding = new Thickness(14),
+            Background = (Brush)(Application.Current.Resources["SurfaceMicaBrush"] ?? Application.Current.Resources["SurfaceBrush"] ?? Brushes.Black),
+            BorderBrush = (Brush)(Application.Current.Resources["LineBrush"] ?? Brushes.Gray),
+            BorderThickness = new Thickness(1)
+        };
+        card.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        return card;
+    }
     private static TextBlock SectionTitle(string text, double bottom = 12) => new()
     {
         Text = text,
@@ -1676,13 +1672,11 @@ public sealed class RoutingWindow : FluentWindow
         var available = selectedId.Length > 0 && microphoneDevicePresent;
         micEnabled.IsEnabled = available;
         hearMic.IsEnabled = available && micEnabled.IsChecked == true;
-        var dimGreen = new SolidColorBrush(Color.FromRgb(0x8F, 0xB8, 0x9B));
         var muted = (Brush)(Application.Current.Resources["MutedBrush"] ?? Brushes.Gray);
         if (!available)
         {
             micEnabled.Opacity = hearMic.Opacity = 1;
-            micEnabled.Foreground = micEnabled.IsChecked == true ? dimGreen : muted;
-            hearMic.Foreground = hearMic.IsChecked == true ? dimGreen : muted;
+            micEnabled.Foreground = hearMic.Foreground = muted;
         }
         else
         {
