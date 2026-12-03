@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -9,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -20,6 +22,17 @@ using Newtonsoft.Json.Serialization;
 
 namespace SOUNDAXA;
 
+internal sealed class ProgressScaleConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var number = value is double d ? d : 0;
+        if (double.IsNaN(number) || double.IsInfinity(number)) return 0d;
+        return Math.Max(0d, Math.Min(1d, number));
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
 
 internal sealed class SmoothScroll
 {
@@ -175,7 +188,7 @@ public sealed class SoundPad : INotifyPropertyChanged
     public double Progress
     {
         get => progress;
-        private set { if (Math.Abs(progress - value) < 0.00001) return; progress = value; Changed(nameof(Progress)); }
+        private set { if (Math.Abs(progress - value) < 0.0000001) return; progress = value; Changed(nameof(Progress)); }
     }
 
     public SoundPad(Clip clip, Board board, int colorIndex, int index, bool compact, bool loopAll)
