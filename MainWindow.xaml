@@ -88,6 +88,62 @@
                 <Setter Property="Background" Value="Transparent" />
             </Style>
 
+            <Style x:Key="RoutingToggleButton" TargetType="ToggleButton">
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                <Setter Property="Background" Value="#1A212C" />
+                <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="10,5" />
+                <Setter Property="MinHeight" Value="30" />
+                <Setter Property="Margin" Value="0,2,8,2" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border
+                                x:Name="Shell"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="#232C39" />
+                                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Shell" Property="Background" Value="#1E3A2A" />
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#63B784" />
+                                    <Setter Property="Foreground" Value="#E8FFF0" />
+                                    <Setter TargetName="Shell" Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect BlurRadius="14" Opacity="0.45" ShadowDepth="0" Color="#63B784" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Shell" Property="Opacity" Value="0.45" />
+                                </Trigger>
+                                <MultiTrigger>
+                                    <MultiTrigger.Conditions>
+                                        <Condition Property="IsEnabled" Value="False" />
+                                        <Condition Property="IsChecked" Value="True" />
+                                    </MultiTrigger.Conditions>
+                                    <Setter TargetName="Shell" Property="Opacity" Value="0.7" />
+                                    <Setter TargetName="Shell" Property="Background" Value="#182A20" />
+                                    <Setter TargetName="Shell" Property="BorderBrush" Value="#4B8E67" />
+                                </MultiTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Style x:Key="NavigationTab" TargetType="ToggleButton">
                 <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                 <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
@@ -431,7 +487,7 @@
 
                         <ui:TextBox
                             x:Name="SearchBox"
-                            MinHeight="30"
+                            MinHeight="32"
                             Margin="0,0,8,0"
                             HorizontalAlignment="Stretch"
                             ClearButtonEnabled="True"
@@ -444,7 +500,7 @@
                             x:Name="ToolbarControls"
                             Grid.Column="1"
                             VerticalAlignment="Center"
-                            ItemHeight="30">
+                            ItemHeight="32">
                             <CheckBox
                                 x:Name="LoopAll"
                                 Margin="0,0,8,0"
@@ -454,36 +510,25 @@
                                 FontSize="12" />
                             <ui:Button
                                 x:Name="DensityButton"
-                                Width="30"
-                                Height="30"
+                                Width="32"
+                                Height="32"
                                 Margin="0,0,6,0"
                                 Padding="0"
                                 Appearance="Secondary"
                                 AutomationProperties.Name="Toggle compact lists and larger cards"
                                 Click="Density_Click"
-                                CornerRadius="7">
-                                <TextBlock
-                                    x:Name="DensityIcon"
-                                    FontSize="12"
-                                    Style="{StaticResource Glyph}"
-                                    Text="&#xE80A;" />
-                            </ui:Button>
+                                CornerRadius="8"
+                                Icon="{ui:SymbolIcon Grid24}" />
                             <ui:Button
                                 x:Name="AddSounds"
-                                MinHeight="30"
-                                Padding="10,4"
+                                MinHeight="32"
+                                Padding="10,6"
                                 Appearance="Primary"
-                                Background="#1E3328"
-                                BorderBrush="#4F8F67"
                                 Click="Import_Click"
-                                Content="+ Add sounds"
-                                CornerRadius="7"
+                                Content="Add sounds"
+                                CornerRadius="8"
                                 FontSize="12"
-                                Foreground="#DDF3E4"
-                                MouseOverBackground="#254032"
-                                MouseOverBorderBrush="#63A87D"
-                                PressedBackground="#1A2C23"
-                                PressedBorderBrush="#63A87D" />
+                                Icon="{ui:SymbolIcon Add24}" />
                         </WrapPanel>
                     </Grid>
                 </ui:Card>
@@ -625,8 +670,8 @@
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center">
                             <ui:Card
-                                Width="72"
-                                Height="72"
+                                Width="96"
+                                Height="96"
                                 Margin="0,0,0,20"
                                 HorizontalAlignment="Center"
                                 HorizontalContentAlignment="Center"
@@ -637,7 +682,7 @@
                                 BorderThickness="1"
                                 Style="{StaticResource AppCardRound}">
                                 <ui:SymbolIcon
-                                    FontSize="30"
+                                    FontSize="48"
                                     Foreground="#9FC2AE"
                                     Symbol="MusicNote224" />
                             </ui:Card>
@@ -659,12 +704,13 @@
                                 Visibility="Collapsed" />
                             <ui:Button
                                 x:Name="EmptyAdd"
-                                MinHeight="34"
-                                Padding="12,6"
+                                MinHeight="36"
+                                Padding="12,8"
                                 HorizontalAlignment="Center"
                                 Appearance="Primary"
                                 Click="Import_Click"
-                                Content="+ Add your first sounds" />
+                                Content="Add your first sounds"
+                                Icon="{ui:SymbolIcon Add24}" />
                         </StackPanel>
                     </Grid>
                 </ui:Card>
@@ -687,6 +733,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
                         <DockPanel Margin="0,0,0,10" LastChildFill="False">
@@ -698,7 +745,8 @@
                                     Appearance="Secondary"
                                     Click="YouTubeBack_Click"
                                     Content="Back"
-                                    CornerRadius="8" />
+                                    CornerRadius="8"
+                                    Icon="{ui:SymbolIcon ArrowLeft24}" />
                                 <ui:Button
                                     MinHeight="32"
                                     Margin="0,0,8,0"
@@ -706,14 +754,16 @@
                                     Appearance="Secondary"
                                     Click="YouTubeHome_Click"
                                     Content="Home"
-                                    CornerRadius="8" />
+                                    CornerRadius="8"
+                                    Icon="{ui:SymbolIcon Home24}" />
                                 <ui:Button
                                     MinHeight="32"
                                     Padding="10,4"
                                     Appearance="Secondary"
                                     Click="YouTubeReload_Click"
                                     Content="Reload"
-                                    CornerRadius="8" />
+                                    CornerRadius="8"
+                                    Icon="{ui:SymbolIcon ArrowClockwise24}" />
                             </StackPanel>
                             <TextBlock
                                 VerticalAlignment="Center"
@@ -722,16 +772,6 @@
                                 Text="YouTube audio is routed to VB-CABLE through SOUNDAXA. Broadcast volume controls it; Listening volume does not. Stop all stops YouTube."
                                 TextWrapping="Wrap" />
                         </DockPanel>
-
-                        <ui:InfoBar
-                            x:Name="WebView2InfoBar"
-                            Title="WebView2 Runtime required"
-                            Grid.Row="1"
-                            Margin="0,0,0,10"
-                            IsClosable="False"
-                            IsOpen="False"
-                            Message="Microsoft Edge WebView2 Runtime is not installed, so YouTube cannot be played. Install WebView2 Runtime and restart SOUNDAXA."
-                            Severity="Warning" />
 
                         <Border
                             Grid.Row="2"
@@ -754,6 +794,15 @@
                                     Visibility="Collapsed" />
                             </Grid>
                         </Border>
+                        <ui:InfoBar
+                            x:Name="WebView2InfoBar"
+                            Title="WebView2 Runtime required"
+                            Grid.Row="3"
+                            Margin="0,10,0,0"
+                            IsClosable="True"
+                            IsOpen="False"
+                            Message="Microsoft Edge WebView2 Runtime is not installed, so YouTube cannot be played. Install WebView2 Runtime and restart SOUNDAXA."
+                            Severity="Warning" />
                     </Grid>
                 </ui:Card>
             </Grid>
@@ -1186,6 +1235,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -1217,81 +1267,64 @@
                             TickFrequency="1"
                             ValueChanged="Listening_Changed"
                             Value="100" />
-                    </Grid>
 
-                    <DockPanel
-                        Grid.Row="1"
-                        Grid.ColumnSpan="2"
-                        Margin="0,8,0,0"
-                        LastChildFill="True">
-                        <ui:Button
-                            x:Name="StopAllButton"
-                            MinHeight="28"
-                            Margin="6,0,0,0"
-                            Padding="8,2"
-                            Appearance="Danger"
-                            Click="StopAll_Click"
-                            CornerRadius="7"
-                            DockPanel.Dock="Right"
-                            IsEnabled="False">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon
-                                    Margin="0,0,4,0"
-                                    FontSize="12"
-                                    Symbol="Stop24" />
-                                <TextBlock FontSize="11" Text="Stop all" />
-                            </StackPanel>
-                        </ui:Button>
-                        <WrapPanel VerticalAlignment="Center">
-                            <ui:ToggleSwitch
-                                x:Name="MicrophoneToggle"
-                                MinHeight="24"
-                                Margin="0,0,8,0"
-                                Click="RoutingToggle_Click"
-                                Content="Microphone"
-                                FontSize="11"
-                                OffContent=""
-                                OnContent="" />
-                            <ui:ToggleSwitch
-                                x:Name="HearSoundsToggle"
-                                MinHeight="24"
-                                Margin="0,0,8,0"
-                                Click="RoutingToggle_Click"
-                                Content="Hear sounds"
-                                FontSize="11"
-                                IsChecked="True"
-                                OffContent=""
-                                OnContent="" />
-                            <ui:ToggleSwitch
-                                x:Name="HearMicToggle"
-                                MinHeight="24"
-                                Margin="0,0,8,0"
-                                Click="RoutingToggle_Click"
-                                Content="Hear mic"
-                                FontSize="11"
-                                IsEnabled="False"
-                                OffContent=""
-                                OnContent="" />
+                        <DockPanel
+                            Grid.Row="2"
+                            Grid.ColumnSpan="2"
+                            Margin="0,8,0,0"
+                            LastChildFill="True">
                             <ui:Button
-                                x:Name="AudioSettingsButton"
-                                MinHeight="28"
-                                Margin="0,2,6,2"
-                                Padding="8,2"
-                                Appearance="Secondary"
-                                Click="AudioSettings_Click"
-                                Content="Audio settings"
-                                CornerRadius="7"
-                                FontSize="11" />
-                            <TextBlock
-                                x:Name="RoutingStatus"
-                                Margin="2,2,0,2"
-                                VerticalAlignment="Center"
-                                FontSize="11"
-                                Foreground="{StaticResource MutedBrush}"
-                                Text="Connecting audio..."
-                                TextTrimming="CharacterEllipsis" />
-                        </WrapPanel>
-                    </DockPanel>
+                                x:Name="StopAllButton"
+                                MinHeight="30"
+                                Margin="6,0,0,0"
+                                Padding="10,4"
+                                Appearance="Danger"
+                                Click="StopAll_Click"
+                                CornerRadius="8"
+                                DockPanel.Dock="Right"
+                                IsEnabled="False"
+                                Icon="{ui:SymbolIcon Stop24}"
+                                Content="Stop all" />
+                            <WrapPanel VerticalAlignment="Center">
+                                <ToggleButton
+                                    x:Name="MicrophoneToggle"
+                                    Click="RoutingToggle_Click"
+                                    Content="Microphone"
+                                    Style="{StaticResource RoutingToggleButton}" />
+                                <ToggleButton
+                                    x:Name="HearSoundsToggle"
+                                    Click="RoutingToggle_Click"
+                                    Content="Hear sounds"
+                                    IsChecked="True"
+                                    Style="{StaticResource RoutingToggleButton}" />
+                                <ToggleButton
+                                    x:Name="HearMicToggle"
+                                    Click="RoutingToggle_Click"
+                                    Content="Hear mic"
+                                    IsEnabled="False"
+                                    Style="{StaticResource RoutingToggleButton}" />
+                                <ui:Button
+                                    x:Name="AudioSettingsButton"
+                                    MinHeight="30"
+                                    Margin="0,2,6,2"
+                                    Padding="10,6"
+                                    Appearance="Secondary"
+                                    Click="AudioSettings_Click"
+                                    Content="Audio settings"
+                                    CornerRadius="8"
+                                    FontSize="11"
+                                    Icon="{ui:SymbolIcon Settings24}" />
+                                <TextBlock
+                                    x:Name="RoutingStatus"
+                                    Margin="2,2,0,2"
+                                    VerticalAlignment="Center"
+                                    FontSize="11"
+                                    Foreground="{StaticResource MutedBrush}"
+                                    Text="Connecting audio..."
+                                    TextTrimming="CharacterEllipsis" />
+                            </WrapPanel>
+                        </DockPanel>
+                    </Grid>
                 </Grid>
             </ui:Card>
 
@@ -1374,7 +1407,8 @@
                                 Appearance="Danger"
                                 Click="DialogDelete_Click"
                                 Content="Delete"
-                                DockPanel.Dock="Left" />
+                                DockPanel.Dock="Left"
+                                Icon="{ui:SymbolIcon Delete24}" />
                             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                                 <ui:Button
                                     x:Name="DialogCancel"
@@ -1386,7 +1420,8 @@
                                     x:Name="DialogSave"
                                     Appearance="Primary"
                                     Click="DialogSave_Click"
-                                    Content="Save" />
+                                    Content="Save"
+                                    Icon="{ui:SymbolIcon Save24}" />
                             </StackPanel>
                         </DockPanel>
                     </StackPanel>
@@ -1429,5 +1464,6 @@
                 </tray:NotifyIcon.Menu>
             </tray:NotifyIcon>
         </Grid>
+        <ui:ContentDialogHost x:Name="RootContentDialogHost" Grid.RowSpan="2" />
     </Grid>
 </ui:FluentWindow>
