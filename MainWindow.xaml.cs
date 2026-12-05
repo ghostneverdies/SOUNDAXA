@@ -67,6 +67,7 @@ public partial class MainWindow : FluentWindow
         Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark, Wpf.Ui.Controls.WindowBackdropType.Mica, false);
         InitializeComponent();
         PreviewMouseWheel += scrolling.Wheel;
+        ApplyAccentBrushes();
         PreviewMouseDown += (_, _) => scrolling.Reset();
         timer.Tick += (_, _) => SamplePlayback();
         saveTimer.Tick += (_, _) => { saveTimer.Stop(); Save(); };
@@ -269,7 +270,7 @@ public partial class MainWindow : FluentWindow
     {
         CompactLists.Visibility = library.State.Compact ? Visibility.Visible : Visibility.Collapsed;
         Pads.Visibility = library.State.Compact ? Visibility.Collapsed : Visibility.Visible;
-        DensityIcon.Text = library.State.Compact ? "\uE8FD" : "\uE80A";
+        DensityButton.Icon = new Wpf.Ui.Controls.SymbolIcon(library.State.Compact ? Wpf.Ui.Controls.SymbolRegular.AppsList24 : Wpf.Ui.Controls.SymbolRegular.Grid24);
         ResizePads(); scrolling.Reset(); PadScroll.ScrollToTop();
         AnimatePage(library.State.Compact ? CompactLists : Pads, 10);
     }
@@ -544,6 +545,7 @@ public partial class MainWindow : FluentWindow
         SoundboardPanel.Visibility = SoundsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         YouTubePanel.Visibility = showingYouTube ? Visibility.Visible : Visibility.Collapsed;
         MyinstantsPanel.Visibility = showingMyinstants ? Visibility.Visible : Visibility.Collapsed;
+        if (WebView2InfoBar != null) WebView2InfoBar.IsOpen = showingYouTube && !webReady && webInitAttempted;
         scrolling.Reset(); MyinstantsCompactScroll?.ScrollToTop(); GetMyinstantsGridScroll()?.ScrollToTop(); PadScroll.ScrollToTop();
         var panel = showingMyinstants ? MyinstantsPanel : showingYouTube ? YouTubePanel : SoundboardPanel;
         if (!ReferenceEquals(previous, panel)) { Notice.Visibility = Visibility.Collapsed; AnimatePage(panel, 20); }
@@ -714,13 +716,40 @@ public partial class MainWindow : FluentWindow
             settings.HearMicrophone = false;
         }
     }
-    private void ShowCableWarning()
+    private static void ApplyAccentBrushes()
+    {
+        try
+        {
+            Wpf.Ui.Appearance.ApplicationAccentColorManager.ApplySystemAccent();
+            var brush = Wpf.Ui.Appearance.ApplicationAccentColorManager.PrimaryAccentBrush;
+            if (brush != null) Application.Current.Resources["SliderFillBrush"] = brush;
+        }
+        catch { }
+    }
+
+    private async void ShowCableWarning()
     {
         cableMissing = true;
-        OpenDialog("cableMissing", "", "VB-CABLE not detected", "SOUNDAXA needs VB-CABLE to route audio. Install VB-CABLE, then restart the app.", "");
-        NameField.Visibility = Visibility.Collapsed;
-        DialogSave.Content = "Download"; DialogCancel.Content = "Exit"; DialogSave.Focus();
         SetRoutingControls();
+        try
+        {
+            var dialog = new Wpf.Ui.Controls.ContentDialog(RootContentDialogHost)
+            {
+                Title = "VB-CABLE not detected",
+                Content = "SOUNDAXA needs VB-CABLE to route audio. Install VB-CABLE, then restart the app.",
+                PrimaryButtonText = "Download",
+                CloseButtonText = "Exit",
+                DefaultButton = Wpf.Ui.Controls.ContentDialogButton.Primary
+            };
+            var result = await dialog.ShowAsync(CancellationToken.None);
+            if (result == Wpf.Ui.Controls.ContentDialogResult.Primary) DownloadCable();
+            else { allowClose = true; Close(); }
+        }
+        catch (Exception ex)
+        {
+            Dbg.Log("dialog", "Cable warning failed: " + ex.Message);
+            ShowNotice("VB-CABLE not detected. Install VB-CABLE and restart SOUNDAXA.");
+        }
     }
     private void DownloadCable()
     {
@@ -1050,12 +1079,12 @@ public partial class MainWindow : FluentWindow
     private void ShowWebView2Missing(string message)
     {
         webReady = false;
-        webInitAttempted = false;
+        webInitAttempted = true;
         if (WebView2InfoBar != null)
         {
             WebView2InfoBar.Message = message;
-            WebView2InfoBar.IsOpen = true;
-            WebView2InfoBar.IsClosable = false;
+            WebView2InfoBar.IsOpen = showingYouTube;
+            WebView2InfoBar.IsClosable = true;
         }
         if (YouTubeWebStatus != null)
         {
