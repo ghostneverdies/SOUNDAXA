@@ -73,7 +73,7 @@
                                                 <Border
                                                     x:Name="PART_Indicator"
                                                     HorizontalAlignment="Left"
-                                                    Background="{StaticResource SliderFillBrush}"
+                                                    Background="{DynamicResource SliderFillBrush}"
                                                     CornerRadius="2" />
                                             </Grid>
                                         </ControlTemplate>
@@ -122,7 +122,7 @@
                                                 <ControlTemplate TargetType="Thumb">
                                                     <Ellipse
                                                         Fill="#F7FAFD"
-                                                        Stroke="{StaticResource SliderFillBrush}"
+                                                        Stroke="{DynamicResource SliderFillBrush}"
                                                         StrokeThickness="2" />
                                                 </ControlTemplate>
                                             </Thumb.Template>
