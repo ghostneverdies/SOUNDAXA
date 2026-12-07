@@ -33,6 +33,9 @@
     <Compile Remove=".verification\**;.gain-check\**" />
     <Resource Include="Assets\SOUNDAXA.ico" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="ui\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <Target Name="BuildNativeRouter" BeforeTargets="PrepareForBuild"
     Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec

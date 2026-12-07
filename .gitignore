@@ -7,3 +7,5 @@ router/target/
 
 artifacts/
 publish/
+
+*.bak

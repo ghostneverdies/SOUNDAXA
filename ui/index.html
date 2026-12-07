@@ -1,0 +1,248 @@
+﻿<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SOUNDAXA</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <div class="app">
+
+    <!-- ---------------------------------------------------------------- title bar -->
+    <header class="titlebar" id="titlebar">
+      <div class="brand" id="brand" title="Drag to move">
+        <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="brand-text"><b>SOUNDAXA</b><small>by GHO5T</small></span>
+      </div>
+
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+        <span class="tab-indicator" id="tabIndicator"></span>
+        <button class="tab active" role="tab" data-tab="sounds" aria-selected="true">
+          <span data-icon="grid"></span><span>Sounds</span>
+        </button>
+        <button class="tab" role="tab" data-tab="myinstants" aria-selected="false">
+          <span data-icon="sparkle"></span><span>Myinstants</span>
+        </button>
+        <button class="tab" role="tab" data-tab="youtube" aria-selected="false">
+          <span data-icon="youtube"></span><span>YouTube</span>
+        </button>
+      </nav>
+
+      <div class="window-controls">
+        <button class="wc" id="winMin" aria-label="Minimize" title="Minimize" data-icon="minimize"></button>
+        <button class="wc" id="winMax" aria-label="Maximize" title="Maximize" data-icon="maximize"></button>
+        <button class="wc close" id="winClose" aria-label="Close to tray" title="Close to tray"
+          data-icon="close"></button>
+      </div>
+    </header>
+
+    <!-- ---------------------------------------------------------------- views -->
+    <div class="views">
+
+      <!-- SOUNDS -->
+      <section class="view active" id="view-sounds" role="tabpanel" aria-label="Sounds">
+        <div class="toolbar">
+          <div class="search">
+            <span class="search-icon" data-icon="search"></span>
+            <input id="search" type="text" placeholder="Search sounds..." autocomplete="off" spellcheck="false"
+              aria-label="Search sounds">
+            <button class="clear" id="clear" aria-label="Clear search" data-icon="x"></button>
+          </div>
+
+          <div class="toolbar-spacer"></div>
+
+          <button class="pill-toggle" id="loopAll" title="Loop every sound" aria-pressed="false">
+            <span data-icon="repeat"></span><span>Loop all</span>
+          </button>
+
+          <button class="btn icon" id="density" title="Switch layout" aria-label="Switch layout"
+            data-icon="list"></button>
+
+          <button class="btn icon" id="folder" aria-label="Open sounds folder" title="Open sounds folder"
+            data-icon="folder"></button>
+          <button class="btn primary" id="add" title="Add sounds (Ctrl+O)">
+            <span data-icon="plus"></span><span>Add sounds</span>
+          </button>
+        </div>
+
+        <div class="import-bar" id="importBar" hidden>
+          <span class="spinner"></span><span id="importText">Importing...</span>
+          <div class="import-track"><i id="importFill"></i></div>
+        </div>
+
+        <main class="scroll" id="soundsScroll">
+          <div class="board-head" id="boardHead">
+            <div class="board-meta">
+              <div class="board-name" id="boardName">Offline library</div>
+              <div class="board-sub" id="boardSub">0 sounds</div>
+            </div>
+            <div class="board-actions">
+              <button class="chip" id="boardLoop" aria-pressed="false" title="Loop sounds in this soundboard">
+                <span data-icon="repeat"></span><span>Loop board</span>
+              </button>
+              <button class="btn icon" id="boardSettings" aria-label="Soundboard settings" title="Soundboard settings"
+                data-icon="sliders"></button>
+            </div>
+          </div>
+          <div class="board" id="grid"></div>
+
+          <div class="empty" id="empty" role="button" tabindex="0">
+            <div class="empty-card">
+              <div class="empty-icon" data-icon="music"></div>
+              <h2>Your soundboard is empty</h2>
+              <p>Drop audio files anywhere in this window, or click to browse.</p>
+              <p class="hint">MP3 / WAV / OGG / FLAC / M4A / AAC / Opus</p>
+            </div>
+          </div>
+
+          <div class="nomatch" id="nomatch" hidden>No sounds match "<span></span>"</div>
+        </main>
+      </section>
+
+      <!-- MYINSTANTS -->
+      <section class="view" id="view-myinstants" role="tabpanel" aria-label="Myinstants" hidden>
+        <div class="toolbar">
+          <button class="btn icon" id="miHome" title="Back to the front page" aria-label="Home"
+            data-icon="home"></button>
+
+          <div class="search">
+            <span class="search-icon" data-icon="search"></span>
+            <input id="miSearch" type="text" placeholder="Search Myinstants..." autocomplete="off" spellcheck="false"
+              aria-label="Search Myinstants">
+            <button class="clear" id="miClear" aria-label="Clear search" data-icon="x"></button>
+          </div>
+
+          <div class="pills" id="miSections" role="group" aria-label="Myinstants sections">
+            <button data-section="0" class="active">Top</button>
+            <button data-section="1">Hall of Fame</button>
+            <button data-section="2">Just added</button>
+          </div>
+
+          <div class="toolbar-spacer"></div>
+
+          <button class="btn icon mi-refresh" id="miRefresh" title="Refresh" aria-label="Refresh" data-icon="refresh"></button>
+          <button class="btn icon" id="miDensity" title="Switch layout" aria-label="Switch layout"
+            data-icon="list"></button>
+        </div>
+
+        <main class="scroll mi-scroll" id="miScroll">
+          <div class="mi-grid" id="miGrid"></div>
+
+          <div class="mi-skeleton" id="miSkeleton" hidden>
+            <div class="skel"></div>
+            <div class="skel"></div>
+            <div class="skel"></div>
+            <div class="skel"></div>
+            <div class="skel"></div>
+            <div class="skel"></div>
+            <div class="skel"></div>
+            <div class="skel"></div>
+          </div>
+
+          <div class="empty" id="miEmpty" hidden>
+            <div class="empty-card">
+              <div class="empty-icon" data-icon="sparkle"></div>
+              <h2 id="miEmptyTitle">Find a sound</h2>
+              <p id="miEmptyDetail">Search the Myinstants library, then preview or save it offline.</p>
+            </div>
+          </div>
+        </main>
+
+        <div class="mi-footer">
+          <span id="miStatus"></span>
+          <button class="btn" id="miMore" hidden><span data-icon="chevron"></span><span>Load more</span></button>
+        </div>
+      </section>
+
+      <!-- YOUTUBE -->
+      <section class="view" id="view-youtube" role="tabpanel" aria-label="YouTube" hidden>
+        <div class="toolbar yt-toolbar">
+          <button class="btn icon" id="ytBack" title="Back" aria-label="Back" data-icon="back"></button>
+          <button class="btn icon" id="ytHome" title="YouTube home" aria-label="YouTube home" data-icon="home"></button>
+          <button class="btn icon" id="ytReload" title="Reload" aria-label="Reload" data-icon="refresh"></button>
+
+          <div class="search yt-search">
+            <span class="search-icon" data-icon="search"></span>
+            <input id="ytSearch" type="text" placeholder="Search YouTube or paste a link..." autocomplete="off"
+              spellcheck="false" aria-label="Search YouTube">
+          </div>
+
+          <div class="yt-badge" id="ytBadge"><span class="dot"></span><span id="ytNow">Not playing</span></div>
+        </div>
+
+        <main class="yt-main">
+          <div class="yt-stage" id="ytStage">
+            <div class="yt-placeholder" id="ytPlaceholder">
+              <div class="yt-mark"><span data-icon="youtube"></span></div>
+              <p id="ytStatus">Loading YouTube...</p>
+            </div>
+          </div>
+        </main>
+      </section>
+
+    </div>
+
+    <!-- ---------------------------------------------------------------- bottom bar -->
+    <footer class="bottom-bar">
+      <div class="vol-row">
+        <div class="vol-control" id="broadcastVolControl">
+          <button class="mute" id="muteBroadcast" aria-label="Mute broadcast" title="Mute broadcast"
+            data-icon="volume"></button>
+          <div class="vol-meta">
+            <span class="vol-label">Broadcast</span>
+            <span class="vol-value" id="broadcastVal">100%</span>
+          </div>
+          <input id="volBroadcast" type="range" min="0" max="2" step="0.01" value="1" aria-label="Broadcast volume">
+        </div>
+
+        <div class="vol-control" id="listeningVolControl">
+          <button class="mute" id="muteListening" aria-label="Mute listening" title="Mute listening"
+            data-icon="volume"></button>
+          <div class="vol-meta">
+            <span class="vol-label">Listening <small>local only</small></span>
+            <span class="vol-value" id="listeningVal">100%</span>
+          </div>
+          <input id="volListening" type="range" min="0" max="2" step="0.01" value="1" aria-label="Listening volume">
+        </div>
+      </div>
+
+      <div class="bottom-row">
+        <div class="bottom-left">
+          <div class="route-status" id="routeStatus"><span class="dot"></span><span id="routeText">Connecting
+              audio...</span></div>
+          <button class="chip" id="chipMic" aria-pressed="false"><span data-icon="mic"></span><span>Mic</span></button>
+          <button class="chip" id="chipHearSounds" aria-pressed="true"><span data-icon="volume"></span><span>Hear
+              sounds</span></button>
+          <button class="chip" id="chipHearMic" aria-pressed="false"><span data-icon="headphones"></span><span>Hear
+              mic</span></button>
+          <button class="btn subtle" id="openAudio"><span data-icon="sliders"></span><span>Audio
+              settings</span></button>
+        </div>
+
+        <button class="btn stop-fab" id="stopAll" disabled title="Stop all sounds (Esc)" aria-label="Stop all sounds">
+          <span data-icon="stop"></span><span>Stop all</span><b class="count" id="count"></b>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="drop">
+    <div class="drop-inner"><span data-icon="plus"></span>
+      <div>Drop audio files to add them</div>
+    </div>
+  </div>
+
+  <div id="toasts" aria-live="polite"></div>
+  <div id="menu" role="menu" hidden></div>
+  <div id="modalRoot"></div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>

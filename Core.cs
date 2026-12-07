@@ -130,6 +130,7 @@ public sealed class Board
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "";
+    public bool Loop { get; set; }
     public List<Clip> Sounds { get; set; } = new();
 }
 
@@ -142,6 +143,7 @@ public sealed class Clip
     public double Duration { get; set; }
     public float Volume { get; set; } = 1;
     public bool Loop { get; set; }
+    public string Hotkey { get; set; } = "";
 }
 
 public sealed class PlaybackPosition
@@ -351,6 +353,7 @@ public sealed class LibraryAudio : IDisposable
         offline.Sounds = State.Boards.SelectMany(b => b.Sounds).ToList();
         offline.Name = "Offline library"; State.Boards = new List<Board> { offline }; State.SelectedBoard = offline.Id;
         loaded = true;
+        EnsureDefaultHotkeys();
         Index.Load(); Index.Sync(offline.Sounds);
         if (migrate) Save();
     }
@@ -367,7 +370,8 @@ public sealed class LibraryAudio : IDisposable
             foreach (var clip in board.Sounds)
             {
                 if (clip is null || !Guid.TryParse(clip.Id, out _) || !ids.Add(clip.Id) || string.IsNullOrWhiteSpace(clip.Name) || string.IsNullOrWhiteSpace(clip.File) || Path.GetFileName(clip.File) != clip.File || clip.File.Contains(":") || !Finite(clip.Volume) || double.IsNaN(clip.Duration) || double.IsInfinity(clip.Duration) || clip.Duration < 0) throw new InvalidDataException("Invalid sound.");
-                clip.Volume = Clamp(clip.Volume, 0, 1);
+                clip.Volume = Clamp(clip.Volume, 0, 2);
+                clip.Hotkey = NormalizeHotkey(clip.Hotkey);
             }
         }
         return state;
@@ -422,6 +426,17 @@ public sealed class LibraryAudio : IDisposable
         finally { try { StopAll(); } finally { libraryLock?.Dispose(); } }
     }
 
+    public static string NormalizeHotkey(string? value)
+    {
+        var t = (value ?? string.Empty).Trim();
+        if (t.Length == 1)
+        {
+            var c = char.ToUpperInvariant(t[0]);
+            if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')) return c.ToString();
+        }
+        return string.Empty;
+    }
+
     public static float Clamp(float value, float minimum, float maximum) => Math.Max(minimum, Math.Min(maximum, value));
     private static double Clamp(double value, double minimum, double maximum) => Math.Max(minimum, Math.Min(maximum, value));
     private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -440,7 +455,7 @@ public sealed class LibraryAudio : IDisposable
             reader = new AudioFileReader(path) { Volume = clip.Volume };
             output = new RoutedOutput();
             var voice = new Voice(reader, output, clip);
-            output.Init(new AudioEnvelope(new LoopStream(reader, () => clip.Id != preview.Id && (State.LoopAll || clip.Loop)).ToSampleProvider()));
+            output.Init(new AudioEnvelope(new LoopStream(reader, () => clip.Id != preview.Id && (State.LoopAll || clip.Loop || State.Boards.Any(b => b.Loop && b.Sounds.Any(c => c.Id == clip.Id)))).ToSampleProvider()));
             output.PlaybackStopped += (_, args) => dispatcher.BeginInvoke(new Action(() =>
             {
                 var wasActive = voices.TryGetValue(id, out var current) && ReferenceEquals(current, voice);
@@ -476,6 +491,26 @@ public sealed class LibraryAudio : IDisposable
         foreach (var pair in voices) pair.Value.Reader.Volume = pair.Value.Clip.Volume;
     }
 
+    public void EnsureDefaultHotkeys()
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var clip in Offline.Sounds)
+        {
+            clip.Hotkey = NormalizeHotkey(clip.Hotkey);
+            if (clip.Hotkey.Length > 0) used.Add(clip.Hotkey);
+        }
+        var defaults = new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
+        for (var i = 0; i < Math.Min(10, Offline.Sounds.Count); i++)
+        {
+            var clip = Offline.Sounds[i];
+            if (clip.Hotkey.Length > 0) continue;
+            var key = defaults[i];
+            if (used.Contains(key)) continue;
+            clip.Hotkey = key;
+            used.Add(key);
+        }
+    }
+
     public PlaybackPosition[] Playback() => voices.Select(pair =>
     {
         var voice = pair.Value;
@@ -489,7 +524,7 @@ public sealed class LibraryAudio : IDisposable
             Id = pair.Key,
             Progress = duration > 0 ? Clamp(position / duration, 0, 1) : 0,
             Duration = duration,
-            Loop = voice.Clip.Id != preview.Id && (State.LoopAll || voice.Clip.Loop)
+            Loop = voice.Clip.Id != preview.Id && (State.LoopAll || voice.Clip.Loop || State.Boards.Any(b => b.Loop && b.Sounds.Any(c => c.Id == voice.Clip.Id)))
         };
     }).ToArray();
 
