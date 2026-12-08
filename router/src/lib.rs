@@ -166,7 +166,7 @@ pub unsafe extern "C" fn sd_status(router: *mut Router) -> *mut c_char {
             .map_err(|e| e.to_string())?
             .drain(..)
             .collect();
-        let peaks = *router.peaks.lock().map_err(|e| e.to_string())?;
+        let peaks = std::mem::take(&mut *router.peaks.lock().map_err(|e| e.to_string())?);
         Ok(
             json!({"faults": faults, "peaks": &peaks[..3], "referencePeak": peaks[3], "microphoneInputPeak": peaks[4]}),
         )

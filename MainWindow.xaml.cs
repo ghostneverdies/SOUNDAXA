@@ -1223,14 +1223,21 @@ public partial class MainWindow : Window
 
     private void UpdateRoutingMeters()
     {
-        if (routingBusy || ++meterTick % 2 != 0) return;
+        if (routingBusy) return;
+        meterTick++;
         try
         {
             if (AudioRouter.IsRunning)
             {
                 var status = AudioRouter.Status();
                 var peaks = (status["peaks"] as JArray)?.Select(p => (double)p).ToArray();
-                if (peaks?.Length == 3) Post(new { type = "routing.meter", value = Math.Min(1, peaks[2]) });
+                if (peaks?.Length == 3) Post(new
+                {
+                    type = "routing.meter",
+                    broadcast = Math.Min(2, peaks[0]),
+                    listening = Math.Min(2, peaks[1]),
+                    microphone = Math.Min(2, peaks[2])
+                });
                 foreach (var fault in status["faults"] as JArray ?? new JArray())
                 {
                     var text = (string)fault!;
@@ -1241,7 +1248,7 @@ public partial class MainWindow : Window
                     PushRoutingState();
                 }
             }
-            if ((cableMissing || library.State.Audio.MicrophoneDevice.Length > 0 || routingNeedsReconnect) && meterTick % 20 == 0) _ = TryRecoverDevices();
+            if ((cableMissing || library.State.Audio.MicrophoneDevice.Length > 0 || routingNeedsReconnect) && meterTick % 40 == 0) _ = TryRecoverDevices();
         }
         catch (Exception ex) { Debug.WriteLine(ex); }
     }

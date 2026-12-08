@@ -1804,8 +1804,10 @@ select.danger,
   transition: width .12s linear;
 }
 
-.meter.seg {
-  height: 26px;
+.meter.segmented {
+  flex: none;
+  height: 24px;
+  margin: 2px 0 12px 46px;
   display: flex;
   align-items: stretch;
   gap: 3px;
@@ -1814,7 +1816,7 @@ select.danger,
   border-radius: 0;
 }
 
-.meter.seg i {
+.meter.segmented i {
   flex: 1 1 0;
   width: auto;
   min-width: 0;
@@ -1823,8 +1825,12 @@ select.danger,
   transition: background-color .08s linear;
 }
 
-.meter.seg i.on {
-  background: #f2c14e;
+.meter.segmented i.on {
+  background: hsl(var(--hue), 72%, 58%);
+}
+
+.meter.segmented i.over.on {
+  background: #ef5f5f;
 }
 
 .card-panel-head {

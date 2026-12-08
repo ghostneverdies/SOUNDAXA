@@ -1080,19 +1080,32 @@ function volumeTile(label, note) {
   };
 }
 
-function micMeter() {
+function levelMeter(label) {
   const SEGMENTS = 48;
-  const meter = el('div', 'meter seg');
+  const FLOOR_DB = -60;
+  const CEIL_DB = 20 * Math.log10(2);
+  const RANGE_DB = CEIL_DB - FLOOR_DB;
+  const meter = el('div', 'meter segmented');
   meter.setAttribute('role', 'meter');
-  meter.setAttribute('aria-label', 'Microphone input level');
+  meter.setAttribute('aria-label', label);
+  meter.setAttribute('aria-valuemin', '0');
+  meter.setAttribute('aria-valuemax', '200');
   const segs = [];
-  for (let i = 0; i < SEGMENTS; i++) { const seg = el('i'); segs.push(seg); meter.append(seg); }
+  for (let i = 0; i < SEGMENTS; i++) {
+    const seg = el('i');
+    const db = FLOOR_DB + (i + 1) / SEGMENTS * RANGE_DB;
+    if (db > 0) seg.className = 'over';
+    else seg.style.setProperty('--hue', String(Math.round(40 + 25 * (db - FLOOR_DB) / -FLOOR_DB)));
+    segs.push(seg);
+    meter.append(seg);
+  }
   let shown = 0;
   let lit = 0;
   function paintMeter(raw) {
-    const peak = clamp(Number(raw) || 0, 0, 1);
+    const peak = clamp(Number(raw) || 0, 0, 2);
     const db = peak > 0 ? 20 * Math.log10(peak) : -90;
-    const target = clamp((db + 60) / 60, 0, 1);
+    const target = clamp((db - FLOOR_DB) / RANGE_DB, 0, 1);
+    meter.setAttribute('aria-valuenow', String(Math.round(peak * 100)));
     shown = target > shown ? target : Math.max(target, shown - 0.07);
     const next = Math.round(shown * SEGMENTS);
     if (next === lit) return;
@@ -1128,8 +1141,15 @@ function buildAudioModal() {
   const bTile = volumeTile('Broadcast');
   const listenTile = volumeTile('Sounds you hear');
   const micTile = volumeTile('Microphone level');
-  const { meter, paintMeter } = micMeter();
-  levels.append(levelsHead, bTile.root, listenTile.root, micTile.root, meter);
+  const bMeter = levelMeter('Broadcast output level');
+  const listenMeter = levelMeter('Listening output level');
+  const micMeter = levelMeter('Microphone output level');
+  levels.append(levelsHead, bTile.root, bMeter.meter, listenTile.root, listenMeter.meter, micTile.root, micMeter.meter);
+  const paintMeters = (m) => {
+    bMeter.paintMeter(m.broadcast);
+    listenMeter.paintMeter(m.listening);
+    micMeter.paintMeter(m.microphone);
+  };
 
   const radios = el('div', 'card-panel');
   const radiosHead = el('div', 'card-panel-head');
@@ -1197,7 +1217,7 @@ function buildAudioModal() {
 
   audioRefs = {
     selBroadcast, selListening, selMicrophone, micNote,
-    bTile, listenTile, micTile, paintMeter, meterValue: 0,
+    bTile, listenTile, micTile, paintMeters,
     swMic, swHearSounds, swHearMic, swNoise, swEcho,
     status, apply, syncAudioDirty, getOriginal: () => original, setOriginal: (v) => { original = v; syncAudioDirty(); },
   };
@@ -1691,10 +1711,7 @@ host && host.addEventListener('message', (e) => {
       break;
 
     case 'routing.meter':
-      if (audioRefs) {
-        audioRefs.meterValue = clamp(Number(m.value) || 0, 0, 1);
-        audioRefs.paintMeter(audioRefs.meterValue);
-      }
+      if (audioRefs) audioRefs.paintMeters(m);
       break;
 
     case 'myinstants':
