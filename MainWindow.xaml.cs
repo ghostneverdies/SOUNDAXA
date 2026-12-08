@@ -13,16 +13,17 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using FluentWindow = Wpf.Ui.Controls.FluentWindow;
 
 namespace SOUNDAXA;
 
-public partial class MainWindow : FluentWindow
+public partial class MainWindow : Window
 {
     private const string PreviewId = "myinstants-preview";
     private const string CableDownload = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip";
@@ -56,8 +57,14 @@ public partial class MainWindow : FluentWindow
 
     public MainWindow()
     {
-        Wpf.Ui.Appearance.ApplicationThemeManager.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark, Wpf.Ui.Controls.WindowBackdropType.Mica, false);
         InitializeComponent();
+        System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
+        {
+            CaptionHeight = 0,
+            GlassFrameThickness = new Thickness(-1),
+            ResizeBorderThickness = new Thickness(6),
+            UseAeroCaptionButtons = false
+        });
         timer.Tick += (_, _) => SamplePlayback();
         saveTimer.Tick += (_, _) => { saveTimer.Stop(); Save(); };
         library.PlaybackError += message => Dispatcher.BeginInvoke(new Action(() => Toast(message, "error")));
@@ -71,17 +78,6 @@ public partial class MainWindow : FluentWindow
             Hide();
         };
         Closed += (_, _) => Shutdown();
-    }
-
-    protected override void SetWindowChrome()
-    {
-        System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
-        {
-            CaptionHeight = 0,
-            GlassFrameThickness = new Thickness(0),
-            ResizeBorderThickness = new Thickness(6),
-            UseAeroCaptionButtons = false
-        });
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -152,7 +148,6 @@ public partial class MainWindow : FluentWindow
         try { TrayIcon?.Dispose(); } catch { }
     }
 
-    // ------------------------------------------------------------------ UI shell
 
     private async Task<bool> EnsureAppWebAsync()
     {
@@ -224,16 +219,15 @@ public partial class MainWindow : FluentWindow
         if (AppWeb != null) AppWeb.Visibility = Visibility.Collapsed;
         try
         {
-            var dialog = new Wpf.Ui.Controls.ContentDialog(RootContentDialogHost)
+            var dialog = new ContentDialog()
             {
                 Title = "WebView2 Runtime not detected",
                 Content = "SOUNDAXA needs the Microsoft Edge WebView2 Runtime to display its interface. Install the runtime, then restart SOUNDAXA.",
                 PrimaryButtonText = "Download",
-                CloseButtonText = "Exit",
-                DefaultButton = Wpf.Ui.Controls.ContentDialogButton.Primary
+                CloseButtonText = "Exit"
             };
-            var result = await dialog.ShowAsync(CancellationToken.None);
-            if (result == Wpf.Ui.Controls.ContentDialogResult.Primary)
+            var result = await dialog.ShowAsync(RootGrid);
+            if (result == ContentDialogResult.Primary)
             {
                 OpenUrl(WebView2Download);
                 StartWebViewRetry();
@@ -495,7 +489,6 @@ public partial class MainWindow : FluentWindow
         Post(new { type = "youtube.state", playing = youtubePlaying });
     }
 
-    // ------------------------------------------------------------------ state to page
 
     private void Post(object payload)
     {
@@ -561,14 +554,12 @@ public partial class MainWindow : FluentWindow
     {
         library.State.Volume = (float)Math.Max(0d, Math.Min(2d, value));
         AudioRouter.SetLevels(library.State.Volume, EffectiveRoutingSettings());
-        Save();
-        PushState();
+        QueueSave();
     }
 
     private void Save() { if (!ready) return; try { library.Save(); } catch (Exception ex) { Toast("Could not save: " + ex.Message, "error"); } }
     private void QueueSave() { saveTimer.Stop(); saveTimer.Start(); }
 
-    // ------------------------------------------------------------------ library
 
     private async Task AddSoundsAsync()
     {
@@ -703,7 +694,6 @@ public partial class MainWindow : FluentWindow
         SamplePlayback();
     }
 
-    // ------------------------------------------------------------------ Myinstants
 
     private object[] InstantPayload() => instantSounds.Select(sound => new
     {
@@ -910,7 +900,6 @@ public partial class MainWindow : FluentWindow
         Post(new { type = "myinstants.playback", url = myinstantsSoundUrl, playing });
     }
 
-    // ------------------------------------------------------------------ routing
 
     private static float ValidGain(float gain, float fallback) =>
         float.IsNaN(gain) || float.IsInfinity(gain) ? fallback : LibraryAudio.Clamp(gain, 0, 2);
@@ -1006,16 +995,15 @@ public partial class MainWindow : FluentWindow
         if (AppWeb != null) AppWeb.Visibility = Visibility.Collapsed;
         try
         {
-            var dialog = new Wpf.Ui.Controls.ContentDialog(RootContentDialogHost)
+            var dialog = new ContentDialog()
             {
                 Title = "VB-CABLE not detected",
                 Content = "SOUNDAXA needs VB-CABLE to route audio. Install VB-CABLE, then restart the app.",
                 PrimaryButtonText = "Download",
-                CloseButtonText = "Exit",
-                DefaultButton = Wpf.Ui.Controls.ContentDialogButton.Primary
+                CloseButtonText = "Exit"
             };
-            var result = await dialog.ShowAsync(CancellationToken.None);
-            if (result == Wpf.Ui.Controls.ContentDialogResult.Primary) OpenUrl(CableDownload);
+            var result = await dialog.ShowAsync(RootGrid);
+            if (result == ContentDialogResult.Primary) OpenUrl(CableDownload);
             else
             {
                 allowClose = true;
@@ -1195,7 +1183,7 @@ public partial class MainWindow : FluentWindow
         AudioRouter.SetLevels(library.State.Volume, EffectiveRoutingSettings());
         if (reconnect) await ReconnectRouting();
         QueueSave();
-        PushRoutingState();
+        if (reconnect) PushRoutingState();
     }
 
     private async Task ApplyRoutingAsync(JObject msg)
@@ -1290,7 +1278,6 @@ public partial class MainWindow : FluentWindow
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
 
-    // ------------------------------------------------------------------ YouTube
 
     private async Task ShowYouTubeAsync(double x, double y, double width, double height)
     {
@@ -1329,7 +1316,6 @@ public partial class MainWindow : FluentWindow
         webInitAttempted = true;
         try
         {
-            Post(new { type = "youtube.status", text = "Loading YouTube\u2026", visible = true });
             string? version = null;
             try { version = CoreWebView2Environment.GetAvailableBrowserVersionString(); } catch { version = null; }
             if (string.IsNullOrWhiteSpace(version))
@@ -1341,7 +1327,7 @@ public partial class MainWindow : FluentWindow
             if (YouTubeWeb.CoreWebView2 == null)
             {
                 youTubeUserData = CreateWebViewUserData();
-                var opts = new CoreWebView2EnvironmentOptions("--disable-web-security");
+                var opts = new CoreWebView2EnvironmentOptions();
                 var env = await CoreWebView2Environment.CreateAsync(null, youTubeUserData, opts);
                 await YouTubeWeb.EnsureCoreWebView2Async(env);
             }
@@ -1362,19 +1348,17 @@ public partial class MainWindow : FluentWindow
             }
             core.ContainsFullScreenElementChanged += (_, _) => SyncYouTubePlaybackState();
             core.IsDocumentPlayingAudioChanged += (_, _) => SyncYouTubePlaybackState();
-            core.NavigationCompleted += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                Post(new { type = "youtube.status", text = "", visible = false });
-                SyncYouTubePlaybackState();
-            }));
-            core.NavigationStarting += (_, _) => Post(new { type = "youtube.status", text = "Loading\u2026", visible = true });
+            core.NavigationCompleted += (_, _) => Dispatcher.BeginInvoke(new Action(SyncYouTubePlaybackState));
             SyncYouTubePlaybackState();
-            await EnsureWebCapture();
 
             webReady = true;
-            Post(new { type = "youtube.status", text = "", visible = false });
             if (YouTubeWeb.Source == null || YouTubeWeb.Source.ToString() == "about:blank") YouTubeWeb.Source = new Uri("https://www.youtube.com");
             UpdateYouTubeVisibility();
+            _ = Dispatcher.InvokeAsync(async () =>
+            {
+                try { await EnsureWebCapture(); }
+                catch (Exception ex) { Debug.WriteLine(ex); }
+            });
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -1385,13 +1369,13 @@ public partial class MainWindow : FluentWindow
             if (YouTubeWeb?.CoreWebView2 != null)
             {
                 webReady = true;
-                Post(new { type = "youtube.status", text = "", visible = false });
                 if (YouTubeWeb.Source == null || YouTubeWeb.Source.ToString() == "about:blank") YouTubeWeb.Source = new Uri("https://www.youtube.com");
                 UpdateYouTubeVisibility();
                 return;
             }
             Debug.WriteLine(ex);
-            Post(new { type = "youtube.status", text = "WebView2 unavailable: " + ex.Message, visible = true });
+            webInitAttempted = false;
+            Post(new { type = "youtube.status", text = "YouTube could not start: " + ex.Message, visible = true });
         }
     }
 
@@ -1481,13 +1465,6 @@ public partial class MainWindow : FluentWindow
         try { if (Directory.Exists(path)) Directory.Delete(path, true); } catch { }
     }
 
-    private void YouTubeWeb_NavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
-    {
-        Post(new { type = "youtube.status", text = e.IsSuccess ? "" : "Navigation failed.", visible = !e.IsSuccess });
-        UpdateYouTubeVisibility();
-    }
-
-    // ------------------------------------------------------------------ window + tray
 
     private void BeginWindowDrag()
     {
@@ -1532,6 +1509,54 @@ public partial class MainWindow : FluentWindow
         try { TrayIcon?.Dispose(); } catch { }
         Close();
     }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(WndProc);
+        ApplyDwmStyle(new WindowInteropHelper(this).Handle);
+    }
+
+    private static void ApplyDwmStyle(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        var dark = 1;
+        var round = 2;
+        var systemBorder = unchecked((int)0xFFFFFFFF);
+        try
+        {
+            DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
+            DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
+            DwmSetWindowAttribute(hwnd, 34, ref systemBorder, sizeof(int));
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); }
+    }
+
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != WM_GETMINMAXINFO) return IntPtr.Zero;
+        var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref monitorInfo)) return IntPtr.Zero;
+        var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+        mmi.ptMaxPosition.x = monitorInfo.rcWork.left - monitorInfo.rcMonitor.left;
+        mmi.ptMaxPosition.y = monitorInfo.rcWork.top - monitorInfo.rcMonitor.top;
+        mmi.ptMaxSize.x = monitorInfo.rcWork.right - monitorInfo.rcWork.left;
+        mmi.ptMaxSize.y = monitorInfo.rcWork.bottom - monitorInfo.rcWork.top;
+        Marshal.StructureToPtr(mmi, lParam, true);
+        return IntPtr.Zero;
+    }
+
+    private const int WM_GETMINMAXINFO = 0x24;
+    private const uint MONITOR_DEFAULTTONEAREST = 2;
+    [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int x, y; }
+    [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int left, top, right, bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct MINMAXINFO { public NativePoint ptReserved, ptMaxSize, ptMaxPosition, ptMinTrackSize, ptMaxTrackSize; }
+    [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public NativeRect rcMonitor, rcWork; public int dwFlags; }
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
 
     private const int WM_NCLBUTTONDOWN = 0xA1;
     private const int HTCAPTION = 0x2;
@@ -1634,5 +1659,177 @@ internal static class MyinstantsCatalog
             return path;
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+}
+
+
+public enum ContentDialogResult { None, Primary, Secondary }
+
+public class ContentDialog
+{
+    public string Title { get; set; } = string.Empty;
+    public object? Content { get; set; }
+    public string PrimaryButtonText { get; set; } = string.Empty;
+    public string SecondaryButtonText { get; set; } = string.Empty;
+    public string CloseButtonText { get; set; } = "Close";
+
+    public Task<ContentDialogResult> ShowAsync(Panel hostContainer)
+    {
+        var tcs = new TaskCompletionSource<ContentDialogResult>();
+        var closing = false;
+
+        var backdrop = new Grid { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Opacity = 0, Focusable = true };
+        var scale = new ScaleTransform(0.94, 0.94);
+        var slide = new TranslateTransform(0, 16);
+        var card = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(43, 43, 43)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(65, 65, 65)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            MaxWidth = 450,
+            MinWidth = 320,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Opacity = 0,
+            RenderTransformOrigin = new Point(0.5, 0.5),
+            RenderTransform = new TransformGroup { Children = { scale, slide } },
+            Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 8, Opacity = 0.4 }
+        };
+
+        var mainStack = new StackPanel();
+        var contentArea = new StackPanel { Margin = new Thickness(24, 24, 24, 20) };
+        if (!string.IsNullOrEmpty(Title))
+            contentArea.Children.Add(new TextBlock
+            {
+                Text = Title, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White,
+                Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap
+            });
+        if (Content is string text)
+            contentArea.Children.Add(new TextBlock
+            {
+                Text = text, FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(220, 220, 220)), TextWrapping = TextWrapping.Wrap
+            });
+        else if (Content is UIElement element)
+            contentArea.Children.Add(element);
+        mainStack.Children.Add(contentArea);
+
+        var footer = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(32, 32, 32)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(55, 55, 55)),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            CornerRadius = new CornerRadius(0, 0, 8, 8),
+            Padding = new Thickness(24, 16, 24, 16)
+        };
+        var buttons = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+
+        void Close(ContentDialogResult result)
+        {
+            if (closing) return;
+            closing = true;
+            backdrop.IsHitTestVisible = false;
+            Animate(backdrop, card, scale, slide, show: false, onDone: () =>
+            {
+                hostContainer.Children.Remove(backdrop);
+                tcs.TrySetResult(result);
+            });
+        }
+
+        Button? primary = null;
+        if (!string.IsNullOrEmpty(PrimaryButtonText)) buttons.Children.Add(primary = CreateButton(PrimaryButtonText, true, () => Close(ContentDialogResult.Primary)));
+        if (!string.IsNullOrEmpty(SecondaryButtonText)) buttons.Children.Add(CreateButton(SecondaryButtonText, false, () => Close(ContentDialogResult.Secondary)));
+        if (!string.IsNullOrEmpty(CloseButtonText)) buttons.Children.Add(CreateButton(CloseButtonText, false, () => Close(ContentDialogResult.None)));
+
+        backdrop.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) { Close(ContentDialogResult.None); e.Handled = true; }
+        };
+
+        footer.Child = buttons;
+        mainStack.Children.Add(footer);
+        card.Child = mainStack;
+        backdrop.Children.Add(card);
+
+        if (hostContainer is Grid grid)
+        {
+            if (grid.RowDefinitions.Count > 0) Grid.SetRowSpan(backdrop, grid.RowDefinitions.Count);
+            if (grid.ColumnDefinitions.Count > 0) Grid.SetColumnSpan(backdrop, grid.ColumnDefinitions.Count);
+        }
+        Panel.SetZIndex(backdrop, int.MaxValue);
+        hostContainer.Children.Add(backdrop);
+        Animate(backdrop, card, scale, slide, show: true);
+        (primary ?? (UIElement)backdrop).Focus();
+
+        return tcs.Task;
+    }
+
+    private static void Animate(UIElement backdrop, UIElement card, ScaleTransform scale, TranslateTransform slide, bool show, Action? onDone = null)
+    {
+        var duration = TimeSpan.FromMilliseconds(show ? 260 : 150);
+        IEasingFunction move = show ? new CubicEase { EasingMode = EasingMode.EaseOut } : new CubicEase { EasingMode = EasingMode.EaseIn };
+        IEasingFunction pop = show ? (IEasingFunction)new BackEase { Amplitude = 0.4, EasingMode = EasingMode.EaseOut } : move;
+
+        var fade = new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(show ? 180 : 150)) { EasingFunction = move };
+        if (onDone != null) fade.Completed += (_, _) => onDone();
+        backdrop.BeginAnimation(UIElement.OpacityProperty, fade);
+        card.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(show ? 1 : 0, TimeSpan.FromMilliseconds(show ? 200 : 120)) { EasingFunction = move });
+        var s = new DoubleAnimation(show ? 1 : 0.96, duration) { EasingFunction = pop };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, s);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, s);
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(show ? 0 : 10, duration) { EasingFunction = move });
+    }
+
+    private static Color Lighten(Color c, double amount) => Color.FromRgb(
+        (byte)(c.R + (255 - c.R) * amount), (byte)(c.G + (255 - c.G) * amount), (byte)(c.B + (255 - c.B) * amount));
+
+    private static Button CreateButton(string text, bool isPrimary, Action onClick)
+    {
+        var rest = isPrimary ? Color.FromRgb(96, 205, 255) : Color.FromRgb(55, 55, 55);
+        var hover = Lighten(rest, isPrimary ? 0.18 : 0.12);
+        var press = isPrimary ? Color.FromRgb(78, 170, 212) : Color.FromRgb(44, 44, 44);
+        var brush = new SolidColorBrush(rest);
+        var scale = new ScaleTransform(1, 1);
+
+        var btn = new Button
+        {
+            Content = text,
+            Height = 32,
+            Margin = new Thickness(4, 0, 4, 0),
+            Foreground = isPrimary ? Brushes.Black : Brushes.White,
+            Background = brush,
+            BorderThickness = new Thickness(0),
+            Cursor = Cursors.Hand,
+            IsDefault = isPrimary,
+            FocusVisualStyle = null,
+            RenderTransformOrigin = new Point(0.5, 0.5),
+            RenderTransform = scale
+        };
+
+        var template = new ControlTemplate(typeof(Button));
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(presenter);
+        template.VisualTree = border;
+        btn.Template = template;
+
+        void Tint(Color to, int ms) => brush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(to, TimeSpan.FromMilliseconds(ms)));
+        void Squash(double to, int ms) 
+        {
+            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+            scale.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+        }
+
+        btn.MouseEnter += (_, _) => Tint(hover, 120);
+        btn.MouseLeave += (_, _) => { Tint(rest, 180); Squash(1, 120); };
+        btn.PreviewMouseLeftButtonDown += (_, _) => { Tint(press, 70); Squash(0.96, 80); };
+        btn.PreviewMouseLeftButtonUp += (_, _) => { Tint(hover, 120); Squash(1, 140); };
+        btn.Click += (_, _) => onClick();
+        return btn;
     }
 }

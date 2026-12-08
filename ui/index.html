@@ -14,7 +14,7 @@
 
   <div class="app">
 
-    <!-- ---------------------------------------------------------------- title bar -->
+    
     <header class="titlebar" id="titlebar">
       <div class="brand" id="brand" title="Drag to move">
         <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -24,7 +24,7 @@
       <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
         <span class="tab-indicator" id="tabIndicator"></span>
         <button class="tab active" role="tab" data-tab="sounds" aria-selected="true">
-          <span data-icon="grid"></span><span>Sounds</span>
+          <span data-icon="grid"></span><span>Library</span>
         </button>
         <button class="tab" role="tab" data-tab="myinstants" aria-selected="false">
           <span data-icon="sparkle"></span><span>Myinstants</span>
@@ -42,11 +42,11 @@
       </div>
     </header>
 
-    <!-- ---------------------------------------------------------------- views -->
+    
     <div class="views">
 
-      <!-- SOUNDS -->
-      <section class="view active" id="view-sounds" role="tabpanel" aria-label="Sounds">
+      
+      <section class="view active" id="view-sounds" role="tabpanel" aria-label="Library">
         <div class="toolbar">
           <div class="search">
             <span class="search-icon" data-icon="search"></span>
@@ -61,8 +61,8 @@
             <span data-icon="repeat"></span><span>Loop all</span>
           </button>
 
-          <button class="btn icon" id="density" title="Switch layout" aria-label="Switch layout"
-            data-icon="list"></button>
+          <button class="btn icon" id="boardSettings" aria-label="Library settings" title="Library settings"
+            data-icon="sliders"></button>
 
           <button class="btn icon" id="folder" aria-label="Open sounds folder" title="Open sounds folder"
             data-icon="folder"></button>
@@ -83,11 +83,8 @@
               <div class="board-sub" id="boardSub">0 sounds</div>
             </div>
             <div class="board-actions">
-              <button class="chip" id="boardLoop" aria-pressed="false" title="Loop sounds in this soundboard">
-                <span data-icon="repeat"></span><span>Loop board</span>
-              </button>
-              <button class="btn icon" id="boardSettings" aria-label="Soundboard settings" title="Soundboard settings"
-                data-icon="sliders"></button>
+              <button class="btn icon" id="density" title="Switch layout" aria-label="Switch layout"
+                data-icon="list"></button>
             </div>
           </div>
           <div class="board" id="grid"></div>
@@ -105,7 +102,7 @@
         </main>
       </section>
 
-      <!-- MYINSTANTS -->
+      
       <section class="view" id="view-myinstants" role="tabpanel" aria-label="Myinstants" hidden>
         <div class="toolbar">
           <button class="btn icon" id="miHome" title="Back to the front page" aria-label="Home"
@@ -132,7 +129,7 @@
         </div>
 
         <main class="scroll mi-scroll" id="miScroll">
-          <div class="mi-grid" id="miGrid"></div>
+          <div class="board" id="miGrid"></div>
 
           <div class="mi-skeleton" id="miSkeleton" hidden>
             <div class="skel"></div>
@@ -160,35 +157,17 @@
         </div>
       </section>
 
-      <!-- YOUTUBE -->
+      
       <section class="view" id="view-youtube" role="tabpanel" aria-label="YouTube" hidden>
-        <div class="toolbar yt-toolbar">
-          <button class="btn icon" id="ytBack" title="Back" aria-label="Back" data-icon="back"></button>
-          <button class="btn icon" id="ytHome" title="YouTube home" aria-label="YouTube home" data-icon="home"></button>
-          <button class="btn icon" id="ytReload" title="Reload" aria-label="Reload" data-icon="refresh"></button>
-
-          <div class="search yt-search">
-            <span class="search-icon" data-icon="search"></span>
-            <input id="ytSearch" type="text" placeholder="Search YouTube or paste a link..." autocomplete="off"
-              spellcheck="false" aria-label="Search YouTube">
-          </div>
-
-          <div class="yt-badge" id="ytBadge"><span class="dot"></span><span id="ytNow">Not playing</span></div>
-        </div>
-
         <main class="yt-main">
-          <div class="yt-stage" id="ytStage">
-            <div class="yt-placeholder" id="ytPlaceholder">
-              <div class="yt-mark"><span data-icon="youtube"></span></div>
-              <p id="ytStatus">Loading YouTube...</p>
-            </div>
-          </div>
+          <div class="yt-stage" id="ytStage"></div>
+          <p class="yt-message" id="ytMessage" hidden></p>
         </main>
       </section>
 
     </div>
 
-    <!-- ---------------------------------------------------------------- bottom bar -->
+    
     <footer class="bottom-bar">
       <div class="vol-row">
         <div class="vol-control" id="broadcastVolControl">

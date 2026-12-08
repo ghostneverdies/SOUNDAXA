@@ -1,6 +1,5 @@
 'use strict';
 
-/* ------------------------------------------------------------------ helpers */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -57,7 +56,7 @@ const el = (tag, cls, text) => {
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem('sx.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('sx.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
+  set(k, v) { try { localStorage.setItem('sx.' + k, JSON.stringify(v)); } catch { } },
 };
 
 const fmt = (s) => {
@@ -67,7 +66,6 @@ const fmt = (s) => {
 const displayName = (n) => String(n || '').replace(/\.[^.]+$/, '').replace(/_+/g, ' ');
 const hueOf = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.codePointAt(0)) >>> 0; return h % 360; };
 
-/* ------------------------------------------------------------------ state */
 const PREVIEW_ID = 'myinstants-preview';
 
 const state = {
@@ -81,7 +79,6 @@ const state = {
   draggingListening: false,
   loopAll: false,
   compact: false,
-  miCompact: false,
   tab: 'sounds',
   sounds: [],
   active: new Map(),
@@ -125,7 +122,6 @@ const tabsBar = $('#tabs');
 const tabIndicator = $('#tabIndicator');
 const modalRoot = $('#modalRoot');
 
-/* ------------------------------------------------------------------ toasts */
 function toast(text, kind = 'info', ms = 3200) {
   if (!text) return;
   const t = el('div', 'toast ' + kind, text);
@@ -138,7 +134,6 @@ function toast(text, kind = 'info', ms = 3200) {
   while (toasts.children.length > 4) toasts.firstElementChild.remove();
 }
 
-/* ------------------------------------------------------------------ tabs */
 const views = { sounds: $('#view-sounds'), myinstants: $('#view-myinstants'), youtube: $('#view-youtube') };
 
 function moveIndicator(btn) {
@@ -177,7 +172,8 @@ tabsBar.addEventListener('click', (e) => {
   if (b) setTab(b.dataset.tab);
 });
 
-/* ------------------------------------------------------------------ volume + options */
+const volumeBinders = { broadcast: null, listening: null, mic: null };
+
 function paintBroadcastVolume() {
   const v = clamp(state.volume, 0, 2);
   volBroadcast.value = String(v);
@@ -187,10 +183,22 @@ function paintBroadcastVolume() {
   muteBroadcastBtn.setAttribute('aria-pressed', String(state.muted));
   muteBroadcastBtn.title = state.muted ? 'Unmute broadcast' : 'Mute broadcast';
   broadcastVal.textContent = Math.round((state.muted ? 0 : v) * 100) + '%';
+  if (volumeBinders.broadcast) volumeBinders.broadcast(v, state.muted);
 }
 
+const ECHO_LOCK_MS = 500;
+const volumeLock = { broadcast: 0, listening: 0, mic: 0 };
+const volumeUnlocked = (which) => performance.now() >= volumeLock[which];
+
+let broadcastSendQueued = false;
 function sendBroadcastVolume() {
-  post({ type: 'setVolume', value: state.muted ? 0 : clamp(state.volume, 0, 2) });
+  volumeLock.broadcast = performance.now() + ECHO_LOCK_MS;
+  if (broadcastSendQueued) return;
+  broadcastSendQueued = true;
+  requestAnimationFrame(() => {
+    broadcastSendQueued = false;
+    post({ type: 'setVolume', value: state.muted ? 0 : clamp(state.volume, 0, 2) });
+  });
 }
 
 function paintListeningVolume() {
@@ -202,10 +210,18 @@ function paintListeningVolume() {
   muteListeningBtn.setAttribute('aria-pressed', String(state.listeningMuted));
   muteListeningBtn.title = state.listeningMuted ? 'Unmute listening' : 'Mute listening';
   listeningVal.textContent = Math.round((state.listeningMuted ? 0 : v) * 100) + '%';
+  if (volumeBinders.listening) volumeBinders.listening(v, state.listeningMuted);
 }
 
+let listeningSendQueued = false;
 function sendListeningVolume() {
-  post({ type: 'routing.set', listeningVolume: state.listeningMuted ? 0 : clamp(state.listeningVolume, 0, 2) });
+  volumeLock.listening = performance.now() + ECHO_LOCK_MS;
+  if (listeningSendQueued) return;
+  listeningSendQueued = true;
+  requestAnimationFrame(() => {
+    listeningSendQueued = false;
+    post({ type: 'routing.set', listeningVolume: state.listeningMuted ? 0 : clamp(state.listeningVolume, 0, 2) });
+  });
 }
 
 function endVolumeDrag() { state.dragging = false; state.draggingListening = false; }
@@ -213,42 +229,67 @@ volBroadcast.addEventListener('pointerdown', () => { state.dragging = true; });
 volBroadcast.addEventListener('change', endVolumeDrag);
 addEventListener('pointerup', endVolumeDrag);
 addEventListener('pointercancel', endVolumeDrag);
-volBroadcast.addEventListener('input', () => {
+function onBroadcastInput(raw) {
   state.dragging = true;
   state.muted = false;
-  state.volume = clamp(Number(volBroadcast.value) || 0, 0, 2);
+  state.volume = clamp(Number(raw) || 0, 0, 2);
   if (state.volume > 0) state.lastVolume = state.volume;
   paintBroadcastVolume();
   sendBroadcastVolume();
-});
-muteBroadcastBtn.addEventListener('click', () => {
+}
+function toggleBroadcastMute() {
   state.muted = !state.muted;
   if (!state.muted && state.volume === 0) state.volume = state.lastVolume || 1;
   paintBroadcastVolume();
   sendBroadcastVolume();
-});
+}
+volBroadcast.addEventListener('input', () => onBroadcastInput(volBroadcast.value));
+muteBroadcastBtn.addEventListener('click', toggleBroadcastMute);
 
 volListening.addEventListener('pointerdown', () => { state.draggingListening = true; });
 volListening.addEventListener('change', endVolumeDrag);
-volListening.addEventListener('input', () => {
+function onListeningInput(raw) {
   state.draggingListening = true;
   state.listeningMuted = false;
-  state.listeningVolume = clamp(Number(volListening.value) || 0, 0, 2);
+  state.listeningVolume = clamp(Number(raw) || 0, 0, 2);
   if (state.listeningVolume > 0) state.lastListeningVolume = state.listeningVolume;
   paintListeningVolume();
   sendListeningVolume();
-});
-muteListeningBtn.addEventListener('click', () => {
+}
+function toggleListeningMute() {
   state.listeningMuted = !state.listeningMuted;
   if (!state.listeningMuted && state.listeningVolume === 0) state.listeningVolume = state.lastListeningVolume || 1;
   paintListeningVolume();
   sendListeningVolume();
-});
+}
+volListening.addEventListener('input', () => onListeningInput(volListening.value));
+muteListeningBtn.addEventListener('click', toggleListeningMute);
+
+let lastMicVolume = 1;
+let micSendQueued = false;
+function micVolume() {
+  const v = Number(state.routing && state.routing.microphoneVolume);
+  return Number.isFinite(v) ? clamp(v, 0, 2) : 1;
+}
+function setMicVolume(raw) {
+  const v = clamp(Number(raw) || 0, 0, 2);
+  if (v > 0) lastMicVolume = v;
+  if (state.routing) state.routing.microphoneVolume = v;
+  volumeLock.mic = performance.now() + ECHO_LOCK_MS;
+  if (volumeBinders.mic) volumeBinders.mic(v);
+  applyRoutingToUI();
+  if (micSendQueued) return;
+  micSendQueued = true;
+  requestAnimationFrame(() => {
+    micSendQueued = false;
+    post({ type: 'routing.set', microphoneVolume: micVolume() });
+  });
+}
+function toggleMicMute() { setMicVolume(micVolume() === 0 ? (lastMicVolume || 1) : 0); }
 
 function syncLoopAll() {
   const b = $('#loopAll');
   b.setAttribute('aria-pressed', String(state.loopAll));
-  syncBoardLoopUI();
   for (const pad of pads.values()) pad.el.classList.toggle('loop', !!(state.loopAll || state.board.loop || (pad.data && pad.data.loop)));
 }
 $('#loopAll').addEventListener('click', () => {
@@ -259,7 +300,10 @@ $('#loopAll').addEventListener('click', () => {
 
 function syncCompact() {
   grid.classList.toggle('list', state.compact);
+  $('#miGrid').classList.toggle('list', state.compact);
+  $('#miSkeleton').classList.toggle('list', state.compact);
   setIcon($('#density'), state.compact ? 'grid' : 'list');
+  setIcon($('#miDensity'), state.compact ? 'grid' : 'list');
 }
 $('#density').addEventListener('click', () => {
   state.compact = !state.compact;
@@ -267,21 +311,11 @@ $('#density').addEventListener('click', () => {
   post({ type: 'setCompact', value: state.compact });
 });
 
-function syncMiCompact() {
-  $('#miGrid').classList.toggle('list', state.miCompact);
-  setIcon($('#miDensity'), state.miCompact ? 'grid' : 'list');
-}
-$('#miDensity').addEventListener('click', () => {
-  state.miCompact = !state.miCompact;
-  syncMiCompact();
-  post({ type: 'setMyinstantsCompact', value: state.miCompact });
-});
+$('#miDensity').addEventListener('click', () => $('#density').click());
 
 
-/* ------------------------------------------------------------------ board */
 const boardNameEl = $('#boardName');
 const boardSubEl = $('#boardSub');
-const boardLoopBtn = $('#boardLoop');
 
 function syncBoardUI() {
   if (boardNameEl) boardNameEl.textContent = state.board.name || 'Offline library';
@@ -289,38 +323,10 @@ function syncBoardUI() {
     const n = Number(state.board.count || 0);
     boardSubEl.textContent = n === 1 ? '1 sound' : `${n} sounds`;
   }
-  syncBoardLoopUI();
 }
-
-function syncBoardLoopUI() {
-  if (!boardLoopBtn) return;
-  const on = !!state.board.loop;
-  boardLoopBtn.setAttribute('aria-pressed', String(on));
-  boardLoopBtn.title = on ? 'Looping this soundboard' : 'Loop sounds in this soundboard';
-}
-
-boardLoopBtn?.addEventListener('click', () => {
-  const next = !state.board.loop;
-  state.board.loop = next;
-  syncBoardLoopUI();
-  post({ type: 'board.loop', id: state.board.id, value: next });
-  for (const pad of pads.values()) pad.el.classList.toggle('loop', !!(state.loopAll || state.board.loop || (pad.data && pad.data.loop)));
-});
 
 function openBoardSettings() {
   const body = el('div', 'stack');
-
-  const card = el('div', 'card-panel');
-  const head = el('div', 'card-panel-head');
-  head.append(el('h3', null, 'Playback'));
-  card.append(head);
-  const loopRow = el('div', 'setting-row');
-  const loopText = el('div', 'setting-text');
-  loopText.append(el('div', 'setting-title', 'Loop this soundboard'));
-  loopText.append(el('div', 'mini-note', 'When enabled, every sound in this soundboard loops until you stop it.'));
-  const loopSwitch = switchRow('Loop board', !!state.board.loop);
-  loopRow.append(loopText, loopSwitch);
-  card.append(loopRow);
 
   const danger = el('div', 'card-panel danger-panel');
   const dhead = el('div', 'card-panel-head');
@@ -328,33 +334,25 @@ function openBoardSettings() {
   danger.append(dhead);
   const delRow = el('div', 'setting-row');
   const delText = el('div', 'setting-text');
-  delText.append(el('div', 'setting-title', 'Delete soundboard'));
-  delText.append(el('div', 'mini-note', 'Removes this soundboard and its sounds from your offline library.'));
-  const delBtn = button('Delete soundboard', 'btn danger');
-  delBtn.innerHTML = ico('trash') + '<span>Delete soundboard</span>';
+  delText.append(el('div', 'setting-title', 'Delete all sounds'));
+  delText.append(el('div', 'mini-note', 'Removes every sound from your offline library. This cannot be undone.'));
+  const delBtn = button('Delete all sounds', 'btn danger');
+  delBtn.innerHTML = ico('trash') + '<span>Delete all sounds</span>';
   delRow.append(delText, delBtn);
   danger.append(delRow);
-
-  body.append(card, danger);
+  body.append(danger);
 
   const foot = el('div', 'modal-foot');
   const spacer = el('div', 'spacer');
   const close = button('Done', 'btn primary');
   foot.append(spacer, close);
 
+  const n = Number(state.board.count || 0);
   const m = openModal({
-    title: 'Soundboard settings',
-    subtitle: state.board.name || 'Offline library',
+    title: 'Library settings',
+    subtitle: n === 1 ? '1 sound' : `${n} sounds`,
     body,
     footer: foot,
-  });
-
-  loopSwitch.addEventListener('click', () => {
-    const next = loopSwitch.getAttribute('aria-pressed') === 'true';
-    state.board.loop = next;
-    syncBoardLoopUI();
-    post({ type: 'board.loop', id: state.board.id, value: next });
-    for (const pad of pads.values()) pad.el.classList.toggle('loop', !!(state.loopAll || state.board.loop || (pad.data && pad.data.loop)));
   });
 
   delBtn.addEventListener('click', () => {
@@ -362,7 +360,7 @@ function openBoardSettings() {
       delBtn.dataset.armed = 'true';
       delBtn.innerHTML = ico('trash') + '<span>Click again to delete</span>';
       delBtn.classList.add('armed');
-      setTimeout(() => { if (delBtn.isConnected) { delBtn.dataset.armed = 'false'; delBtn.innerHTML = ico('trash') + '<span>Delete soundboard</span>'; delBtn.classList.remove('armed'); } }, 2500);
+      setTimeout(() => { if (delBtn.isConnected) { delBtn.dataset.armed = 'false'; delBtn.innerHTML = ico('trash') + '<span>Delete all sounds</span>'; delBtn.classList.remove('armed'); } }, 2500);
       return;
     }
     post({ type: 'board.delete', id: state.board.id });
@@ -373,7 +371,6 @@ function openBoardSettings() {
 }
 
 document.querySelector('#boardSettings')?.addEventListener('click', openBoardSettings);
-/* ------------------------------------------------------------------ playback rendering */
 function updateCount() {
   const n = state.active.size;
   countEl.textContent = n || '';
@@ -444,7 +441,6 @@ function onProgress(items, youtube) {
   if (typeof youtube === 'boolean') setYtPlaying(youtube);
 }
 
-/* ------------------------------------------------------------------ pads */
 function createPad(data) {
   const b = el('button', 'pad');
   b.type = 'button';
@@ -560,7 +556,6 @@ search.addEventListener('keydown', (e) => {
 });
 $('#clear').addEventListener('click', () => { search.value = ''; applyFilter(); search.focus(); });
 
-/* ------------------------------------------------------------------ context menu */
 let menuFor = null;
 
 function openMenu(id, x, y) {
@@ -623,7 +618,6 @@ addEventListener('resize', closeMenu);
 addEventListener('scroll', closeMenu, true);
 addEventListener('contextmenu', (e) => { if (!(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault(); });
 
-/* ------------------------------------------------------------------ modals */
 let modal = null;
 
 function closeModal() {
@@ -631,6 +625,7 @@ function closeModal() {
   const m = modal;
   modal = null;
   m.backdrop.remove();
+  $$('.dd-pop').forEach((p) => p.remove());
   syncYouTubeOverlay();
   if (m.onClose) m.onClose();
 }
@@ -704,7 +699,6 @@ function field(labelText, control) {
   return f;
 }
 
-/* ------------------------------------------------------------------ sound settings */
 function openSoundSettings(id) {
   const pad = pads.get(id);
   if (!pad) return;
@@ -819,31 +813,171 @@ function openSoundSettings(id) {
   });
 }
 
-/* ------------------------------------------------------------------ audio settings */
 let audioRefs = null;
 
+function dropdown() {
+  const root = el('div', 'dd');
+  const trigger = el('button', 'dd-trigger');
+  trigger.type = 'button';
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  const label = el('span', 'dd-label');
+  const chev = el('span', 'dd-chev');
+  chev.innerHTML = ico('chevron');
+  trigger.append(label, chev);
+  root.append(trigger);
+
+  let options = [];
+  let value = '';
+  let pop = null;
+  let active = -1;
+
+  const paint = () => {
+    const hit = options.find((o) => o.value === value);
+    label.textContent = hit ? hit.label : '';
+    trigger.title = hit ? hit.label : '';
+  };
+
+  const rows = () => (pop ? [...pop.children] : []);
+  const setActive = (i, scroll = true) => {
+    active = i;
+    rows().forEach((r, n) => r.classList.toggle('active', n === i));
+    const row = rows()[i];
+    if (row && scroll) row.scrollIntoView({ block: 'nearest' });
+  };
+
+  const place = () => {
+    if (!pop) return;
+    const gap = 6;
+    const margin = 12;
+    const r = trigger.getBoundingClientRect();
+    pop.style.minWidth = r.width + 'px';
+    pop.style.maxHeight = '';
+    const natural = pop.offsetHeight;
+    const below = innerHeight - r.bottom - margin - gap;
+    const above = r.top - margin - gap;
+    const up = natural > below && above > below;
+    const room = Math.max(120, up ? above : below);
+    pop.style.maxHeight = Math.min(320, room) + 'px';
+    const h = pop.offsetHeight;
+    const w = pop.offsetWidth;
+    pop.style.left = clamp(r.left, margin, Math.max(margin, innerWidth - w - margin)) + 'px';
+    pop.style.top = (up ? r.top - gap - h : r.bottom + gap) + 'px';
+    pop.classList.toggle('up', up);
+  };
+
+  const renderRows = () => {
+    pop.textContent = '';
+    options.forEach((o, i) => {
+      const row = el('div', 'dd-opt');
+      row.setAttribute('role', 'option');
+      row.style.setProperty('--i', Math.min(i, 8));
+      const text = el('span', 'dd-opt-text', o.label);
+      const check = el('span', 'dd-check');
+      check.innerHTML = ico('check');
+      row.append(text, check);
+      if (o.value === value) { row.classList.add('selected'); row.setAttribute('aria-selected', 'true'); }
+      row.addEventListener('pointermove', () => { if (active !== i) setActive(i, false); });
+      row.addEventListener('click', () => choose(i));
+      pop.append(row);
+    });
+  };
+
+  const onOutside = (e) => {
+    if (pop && !pop.contains(e.target) && !root.contains(e.target)) close();
+  };
+  const onScroll = (e) => {
+    if (pop && !pop.contains(e.target)) close(true);
+  };
+  const onKey = (e) => {
+    if (!pop) return;
+    const n = options.length;
+    const handled = () => { e.preventDefault(); e.stopPropagation(); };
+    switch (e.key) {
+      case 'Escape': handled(); close(); trigger.focus(); break;
+      case 'ArrowDown': handled(); setActive((active + 1) % n); break;
+      case 'ArrowUp': handled(); setActive((active - 1 + n) % n); break;
+      case 'Home': handled(); setActive(0); break;
+      case 'End': handled(); setActive(n - 1); break;
+      case 'Enter':
+      case ' ': handled(); choose(active); break;
+      case 'Tab': close(true); break;
+      default: break;
+    }
+  };
+
+  function open() {
+    if (pop || !options.length) return;
+    pop = el('div', 'dd-pop');
+    pop.setAttribute('role', 'listbox');
+    renderRows();
+    document.body.append(pop);
+    place();
+    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    trigger.setAttribute('aria-expanded', 'true');
+    root.classList.add('open');
+    requestAnimationFrame(() => { if (pop) pop.classList.add('show'); });
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('keydown', onKey, true);
+    addEventListener('scroll', onScroll, true);
+    addEventListener('resize', closeNow);
+  }
+
+  function closeNow() { close(true); }
+
+  function close(immediate = false) {
+    if (!pop) return;
+    const p = pop;
+    pop = null;
+    document.removeEventListener('pointerdown', onOutside, true);
+    document.removeEventListener('keydown', onKey, true);
+    removeEventListener('scroll', onScroll, true);
+    removeEventListener('resize', closeNow);
+    trigger.setAttribute('aria-expanded', 'false');
+    root.classList.remove('open');
+    p.classList.remove('show');
+    if (immediate || reduceMotion) p.remove(); else setTimeout(() => p.remove(), 170);
+  }
+
+  function choose(i) {
+    const o = options[i];
+    if (!o) return;
+    const changed = o.value !== value;
+    value = o.value;
+    paint();
+    close();
+    trigger.focus();
+    if (changed) root.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  trigger.addEventListener('click', (e) => { if (e.detail === 0) return; if (pop) close(); else open(); });
+  trigger.addEventListener('keydown', (e) => {
+    if (pop) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+  });
+
+  Object.defineProperty(root, 'value', {
+    get: () => value,
+    set: (v) => { value = v == null ? '' : String(v); paint(); if (pop) { renderRows(); setActive(Math.max(0, options.findIndex((o) => o.value === value)), false); } },
+  });
+  root.setOptions = (list) => {
+    options = list;
+    paint();
+    if (pop) { renderRows(); place(); setActive(Math.min(active, options.length - 1), false); }
+  };
+  return root;
+}
+
 function fillSelect(select, devices, selected, noneLabel, disconnectedLabel) {
-  select.innerHTML = '';
   const current = selected || '';
   const present = devices.some((d) => d.id === current);
-
-  if (noneLabel != null) {
-    const o = el('option', null, noneLabel);
-    o.value = '';
-    select.append(o);
-  }
-  for (const d of devices) {
-    const o = el('option', null, d.name + (d.isDefault ? '  (default)' : ''));
-    o.value = d.id;
-    select.append(o);
-  }
-  if (current && !present && disconnectedLabel) {
-    const o = el('option', null, disconnectedLabel);
-    o.value = current;
-    select.append(o);
-  }
+  const options = [];
+  if (noneLabel != null) options.push({ value: '', label: noneLabel });
+  for (const d of devices) options.push({ value: d.id, label: d.name + (d.isDefault ? ' (default)' : '') });
+  if (current && !present && disconnectedLabel) options.push({ value: current, label: disconnectedLabel });
+  select.setOptions(options);
   select.value = current;
-  if (current && !present) select.classList.add('danger'); else select.classList.remove('danger');
+  select.classList.toggle('danger', !!current && !present);
 }
 
 function applyRoutingToUI() {
@@ -861,6 +995,10 @@ function applyRoutingToUI() {
   const micConfigured = !!r.microphoneConfigured;
   const micConnected = !!r.microphoneConnected;
 
+  const micMuted = micConfigured && micVolume() === 0;
+  rs.classList.toggle('mic-muted', micMuted);
+  text.textContent = micMuted ? 'Mic muted' : (r.status || 'Audio router');
+
   const chipMic = $('#chipMic');
   chipMic.disabled = !micAvail;
   chipMic.setAttribute('aria-pressed', String(!!r.microphoneEnabled && micAvail));
@@ -876,18 +1014,7 @@ function applyRoutingToUI() {
   if (!audioRefs) return;
   const a = audioRefs;
   a.status.textContent = r.status || '';
-  a.meter.style.width = clamp((a.meterValue = a.meterValue || 0), 0, 1) * 100 + '%';
-
-  if (document.activeElement !== a.micVol) {
-    a.micVol.value = String(clamp(r.microphoneVolume, 0, 2));
-    a.micVol.style.setProperty('--v', (a.micVol.value / 2 * 100) + '%');
-    a.micVal.textContent = Math.round(a.micVol.value * 100) + '%';
-  }
-  if (document.activeElement !== a.listenVol) {
-    a.listenVol.value = String(clamp(r.listeningVolume, 0, 2));
-    a.listenVol.style.setProperty('--v', (a.listenVol.value / 2 * 100) + '%');
-    a.listenVal.textContent = Math.round(a.listenVol.value * 100) + '%';
-  }
+  if (volumeUnlocked('mic')) a.micTile.paint(micVolume(), false);
 
   a.swMic.setAttribute('aria-pressed', String(!!r.microphoneEnabled && micAvail));
   a.swMic.disabled = !micAvail;
@@ -921,15 +1048,69 @@ function fillAudioDevices() {
   applyRoutingToUI();
 }
 
+function volumeTile(label, note) {
+  const root = el('div', 'vol-control flat');
+  const mute = el('button', 'mute');
+  mute.type = 'button';
+  mute.innerHTML = ico('volume');
+  const meta = el('div', 'vol-meta');
+  const name = el('span', 'vol-label', label);
+  if (note) name.append(el('small', null, note));
+  const val = el('span', 'vol-value', '100%');
+  meta.append(name, val);
+  const input = el('input');
+  input.type = 'range';
+  input.min = '0';
+  input.max = '2';
+  input.step = '0.01';
+  input.setAttribute('aria-label', label);
+  root.append(mute, meta, input);
+  return {
+    root, mute, input,
+    paint(value, muted) {
+      const v = clamp(Number(value) || 0, 0, 2);
+      input.value = String(v);
+      input.style.setProperty('--v', (v / 2 * 100) + '%');
+      const off = !!muted || v === 0;
+      setIcon(mute, off ? 'muted' : 'volume');
+      mute.setAttribute('aria-pressed', String(!!muted || v === 0));
+      mute.title = off ? 'Unmute' : 'Mute';
+      val.textContent = Math.round((muted ? 0 : v) * 100) + '%';
+    },
+  };
+}
+
+function micMeter() {
+  const SEGMENTS = 48;
+  const meter = el('div', 'meter seg');
+  meter.setAttribute('role', 'meter');
+  meter.setAttribute('aria-label', 'Microphone input level');
+  const segs = [];
+  for (let i = 0; i < SEGMENTS; i++) { const seg = el('i'); segs.push(seg); meter.append(seg); }
+  let shown = 0;
+  let lit = 0;
+  function paintMeter(raw) {
+    const peak = clamp(Number(raw) || 0, 0, 1);
+    const db = peak > 0 ? 20 * Math.log10(peak) : -90;
+    const target = clamp((db + 60) / 60, 0, 1);
+    shown = target > shown ? target : Math.max(target, shown - 0.07);
+    const next = Math.round(shown * SEGMENTS);
+    if (next === lit) return;
+    lit = next;
+    for (let i = 0; i < SEGMENTS; i++) segs[i].classList.toggle('on', i < lit);
+  }
+  return { meter, paintMeter };
+}
+
 function buildAudioModal() {
   const body = el('div', 'stack');
 
   const gridWrap = el('div', 'field-grid');
-  const selBroadcast = el('select', 'device-select');
-  const selListening = el('select', 'device-select');
+  const selBroadcast = dropdown();
+  const selListening = dropdown();
   gridWrap.append(field('Broadcast (VB-CABLE)', selBroadcast), field('Listening output', selListening));
 
-  const selMicrophone = el('select', 'device-select');
+  const selMicrophone = dropdown();
   const micNote = el('div', 'mini-note');
   const micField = field('Microphone input', selMicrophone);
   micField.append(micNote);
@@ -944,28 +1125,11 @@ function buildAudioModal() {
   const levelsHead = el('div', 'card-panel-head');
   levelsHead.append(el('h3', null, 'Levels'));
 
-  const listenVal = el('span', 'value-pill', '100%');
-  const listenVol = el('input');
-  listenVol.type = 'range';
-  listenVol.min = '0';
-  listenVol.max = '2';
-  listenVol.step = '0.01';
-  const listenField = field('Sounds you hear', listenVol);
-  listenField.querySelector('label').append(' ', listenVal);
-
-  const micVal = el('span', 'value-pill', '100%');
-  const micVol = el('input');
-  micVol.type = 'range';
-  micVol.min = '0';
-  micVol.max = '2';
-  micVol.step = '0.01';
-  const micField2 = field('Microphone level', micVol);
-  micField2.querySelector('label').append(' ', micVal);
-  const meter = el('div', 'meter');
-  const meterFill = el('i');
-  meter.append(meterFill);
-
-  levels.append(levelsHead, listenField, micField2, meter);
+  const bTile = volumeTile('Broadcast');
+  const listenTile = volumeTile('Sounds you hear');
+  const micTile = volumeTile('Microphone level');
+  const { meter, paintMeter } = micMeter();
+  levels.append(levelsHead, bTile.root, listenTile.root, micTile.root, meter);
 
   const radios = el('div', 'card-panel');
   const radiosHead = el('div', 'card-panel-head');
@@ -996,43 +1160,55 @@ function buildAudioModal() {
     subtitle: 'Choose where sounds go and how the microphone is routed.',
     body,
     footer: foot,
-    onClose: () => { audioRefs = null; },
+    onClose: () => { audioRefs = null; volumeBinders.broadcast = volumeBinders.listening = volumeBinders.mic = null; },
   });
 
-  const syncRange = (input, span) => {
-    input.style.setProperty('--v', (input.value / 2 * 100) + '%');
-    span.textContent = Math.round(input.value * 100) + '%';
-  };
   const gather = () => ({
     broadcast: selBroadcast.value,
     listening: selListening.value,
     microphone: selMicrophone.value,
-    listeningVolume: +listenVol.value,
-    microphoneVolume: +micVol.value,
+    listeningVolume: state.listeningMuted ? 0 : state.listeningVolume,
+    microphoneVolume: micVolume(),
     microphoneEnabled: swMic.getAttribute('aria-pressed') === 'true',
     hearSounds: swHearSounds.getAttribute('aria-pressed') === 'true',
     hearMicrophone: swHearMic.getAttribute('aria-pressed') === 'true',
     noiseCancellation: swNoise.getAttribute('aria-pressed') === 'true',
     echoCancellation: swEcho.getAttribute('aria-pressed') === 'true',
   });
+  const dirtyKey = () => {
+    const { listeningVolume, microphoneVolume, ...rest } = gather();
+    return JSON.stringify(rest);
+  };
   let original = '';
   const syncAudioDirty = () => {
-    const dirty = original !== '' && JSON.stringify(gather()) !== original;
+    const dirty = original !== '' && dirtyKey() !== original;
     apply.hidden = !dirty;
     apply.disabled = !dirty || !state.devices;
   };
 
-  listenVol.addEventListener('input', () => { syncRange(listenVol, listenVal); syncAudioDirty(); });
-  micVol.addEventListener('input', () => { syncRange(micVol, micVal); syncAudioDirty(); });
+  bTile.input.addEventListener('pointerdown', () => { state.dragging = true; });
+  bTile.input.addEventListener('input', () => onBroadcastInput(bTile.input.value));
+  bTile.mute.addEventListener('click', toggleBroadcastMute);
+  listenTile.input.addEventListener('pointerdown', () => { state.draggingListening = true; });
+  listenTile.input.addEventListener('input', () => onListeningInput(listenTile.input.value));
+  listenTile.mute.addEventListener('click', toggleListeningMute);
+  micTile.input.addEventListener('input', () => setMicVolume(micTile.input.value));
+  micTile.mute.addEventListener('click', toggleMicMute);
 
   audioRefs = {
     selBroadcast, selListening, selMicrophone, micNote,
-    listenVol, listenVal, micVol, micVal, meter: meterFill, meterValue: 0,
+    bTile, listenTile, micTile, paintMeter, meterValue: 0,
     swMic, swHearSounds, swHearMic, swNoise, swEcho,
     status, apply, syncAudioDirty, getOriginal: () => original, setOriginal: (v) => { original = v; syncAudioDirty(); },
   };
+  volumeBinders.broadcast = (v, muted) => bTile.paint(v, muted);
+  volumeBinders.listening = (v, muted) => listenTile.paint(v, muted);
+  volumeBinders.mic = (v) => micTile.paint(v, false);
+  paintBroadcastVolume();
+  paintListeningVolume();
+  micTile.paint(micVolume(), false);
   fillAudioDevices();
-  original = JSON.stringify(gather());
+  original = dirtyKey();
   syncAudioDirty();
 
   for (const c of [selBroadcast, selListening, selMicrophone]) c.addEventListener('change', syncAudioDirty);
@@ -1055,7 +1231,6 @@ function buildAudioModal() {
 
 $('#openAudio').addEventListener('click', buildAudioModal);
 
-/* footer chips */
 $('#chipMic').addEventListener('click', () => {
   const r = state.routing;
   if (!r || !r.microphoneAvailable) return;
@@ -1072,7 +1247,6 @@ $('#chipHearMic').addEventListener('click', () => {
   post({ type: 'routing.set', hearMicrophone: !r.hearMicrophone });
 });
 
-/* ------------------------------------------------------------------ myinstants */
 const miGrid = $('#miGrid');
 const miSkeleton = $('#miSkeleton');
 const miEmpty = $('#miEmpty');
@@ -1305,12 +1479,8 @@ function onInstants(m) {
   if (m.loadingMore === false) miMore.disabled = false;
 }
 
-/* ------------------------------------------------------------------ youtube */
 const ytStage = $('#ytStage');
-const ytPlaceholder = $('#ytPlaceholder');
-const ytStatusText = $('#ytStatus');
-const ytBadge = $('#ytBadge');
-const ytNow = $('#ytNow');
+const ytMessage = $('#ytMessage');
 
 function ytRect() {
   const r = ytStage.getBoundingClientRect();
@@ -1322,8 +1492,7 @@ function syncYouTubeOverlay() {
     post({ type: 'youtube.hide' });
     return;
   }
-  const occluded = !!modal || state.ytStatusVisible;
-  if (occluded) {
+  if (modal) {
     post({ type: 'youtube.occlude', hidden: true });
     return;
   }
@@ -1332,38 +1501,21 @@ function syncYouTubeOverlay() {
   post({ type: 'youtube.show', x: r.x, y: r.y, width: r.width, height: r.height });
 }
 
-function setYtPlaying(playing) {
-  if (playing === state.ytPlaying) return;
-  state.ytPlaying = playing;
-  ytBadge.classList.toggle('playing', playing);
-  ytNow.textContent = playing ? 'Playing audio' : 'Not playing';
-}
+function setYtPlaying(playing) { state.ytPlaying = !!playing; }
 
 function setYtStatus(text, visible) {
   state.ytStatusText = text || '';
-  state.ytStatusVisible = !!visible;
-  ytStatusText.textContent = state.ytStatusText || 'Loading YouTube…';
-  ytPlaceholder.hidden = !state.ytStatusVisible;
-  syncYouTubeOverlay();
+  state.ytStatusVisible = !!visible && !!text;
+  ytMessage.textContent = state.ytStatusText;
+  ytMessage.hidden = !state.ytStatusVisible;
 }
-
-$('#ytSearch').addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter') return;
-  const value = e.target.value.trim();
-  if (!value) return;
-  post({ type: 'youtube.navigate', text: value });
-  e.target.blur();
-});
-$('#ytBack').addEventListener('click', () => post({ type: 'youtube.back' }));
-$('#ytHome').addEventListener('click', () => post({ type: 'youtube.home' }));
-$('#ytReload').addEventListener('click', () => post({ type: 'youtube.reload' }));
 
 let ytResizeFrame = 0;
 function scheduleYtSync() {
   if (state.tab !== 'youtube') return;
   cancelAnimationFrame(ytResizeFrame);
   ytResizeFrame = requestAnimationFrame(() => {
-    if (state.tab !== 'youtube' || modal || state.ytStatusVisible) return;
+    if (state.tab !== 'youtube' || modal) return;
     const r = ytRect();
     post({ type: 'youtube.show', x: r.x, y: r.y, width: r.width, height: r.height });
   });
@@ -1376,7 +1528,6 @@ addEventListener('resize', () => {
   scheduleYtSync();
 });
 
-/* ------------------------------------------------------------------ window chrome */
 const winMax = $('#winMax');
 $('#brand').addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
@@ -1394,7 +1545,6 @@ function setMaximized(max) {
   winMax.setAttribute('aria-label', max ? 'Restore' : 'Maximize');
 }
 
-/* ------------------------------------------------------------------ toolbar */
 $('#add').addEventListener('click', () => post({ type: 'add' }));
 $('#folder').addEventListener('click', () => post({ type: 'openFolder' }));
 stopBtn.addEventListener('click', stopAll);
@@ -1403,7 +1553,6 @@ emptyEl.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); post({ type: 'add' }); }
 });
 
-/* ------------------------------------------------------------------ import progress */
 function onImporting(m) {
   const bar = $('#importBar');
   if (!m.active) { bar.hidden = true; $('#importFill').style.width = '0%'; return; }
@@ -1416,7 +1565,6 @@ function onImporting(m) {
     : total ? `Importing ${done} of ${total}…` : 'Importing…';
 }
 
-/* ------------------------------------------------------------------ keyboard */
 addEventListener('keydown', (e) => {
   const t = e.target;
   const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
@@ -1433,7 +1581,6 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     if (state.tab === 'myinstants') { $('#miSearch').focus(); $('#miSearch').select(); }
     else if (state.tab === 'sounds') { search.focus(); search.select(); }
-    else $('#ytSearch').focus();
     return;
   }
 
@@ -1456,8 +1603,7 @@ addEventListener('keydown', (e) => {
   if (e.key === '/') {
     e.preventDefault();
     if (state.tab === 'myinstants') { $('#miSearch').focus(); $('#miSearch').select(); }
-    else if (state.tab === 'youtube') { $('#ytSearch').focus(); $('#ytSearch').select(); }
-    else { search.focus(); search.select(); }
+    else if (state.tab === 'sounds') { search.focus(); search.select(); }
   }
   else if (e.key.toLowerCase() === 'm') { state.muted = !state.muted; if (!state.muted && state.volume === 0) state.volume = state.lastVolume || 1; paintBroadcastVolume(); sendBroadcastVolume(); }
   else if (e.key === ' ' && !(t instanceof HTMLButtonElement)) { e.preventDefault(); stopAll(); }
@@ -1472,7 +1618,6 @@ addEventListener('keydown', (e) => {
   }
 });
 
-/* ------------------------------------------------------------------ drag & drop */
 let dragDepth = 0;
 const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; dropEl.classList.add('on'); });
@@ -1494,13 +1639,12 @@ addEventListener('drop', (e) => {
   }
 });
 
-/* ------------------------------------------------------------------ host messages */
 host && host.addEventListener('message', (e) => {
   const m = e.data;
   if (!m || !m.type) return;
   switch (m.type) {
     case 'state':
-      if (!state.dragging && typeof m.volume === 'number') {
+      if (!state.dragging && volumeUnlocked('broadcast') && typeof m.volume === 'number') {
         state.volume = clamp(m.volume, 0, 2);
         if (state.volume > 0) state.lastVolume = state.volume;
         state.muted = state.volume === 0;
@@ -1511,8 +1655,6 @@ host && host.addEventListener('message', (e) => {
       syncLoopAll();
       state.compact = !!m.compact;
       syncCompact();
-      state.miCompact = !!m.myinstantsCompact;
-      syncMiCompact();
       break;
 
     case 'library':
@@ -1538,7 +1680,7 @@ host && host.addEventListener('message', (e) => {
 
     case 'routing':
       state.routing = m;
-      if (!state.draggingListening && typeof m.listeningVolume === 'number') {
+      if (!state.draggingListening && volumeUnlocked('listening') && typeof m.listeningVolume === 'number') {
         const lv = clamp(m.listeningVolume, 0, 2);
         state.listeningVolume = lv;
         if (lv > 0) state.lastListeningVolume = lv;
@@ -1551,7 +1693,7 @@ host && host.addEventListener('message', (e) => {
     case 'routing.meter':
       if (audioRefs) {
         audioRefs.meterValue = clamp(Number(m.value) || 0, 0, 1);
-        audioRefs.meter.style.width = audioRefs.meterValue * 100 + '%';
+        audioRefs.paintMeter(audioRefs.meterValue);
       }
       break;
 
@@ -1590,7 +1732,6 @@ host && host.addEventListener('message', (e) => {
   }
 });
 
-/* ------------------------------------------------------------------ init */
 
 setMaximized(false);
 paintBroadcastVolume();
@@ -1598,7 +1739,6 @@ paintListeningVolume();
 syncBoardUI();
 syncLoopAll();
 syncCompact();
-syncMiCompact();
 updateCount();
 applyFilter();
 requestAnimationFrame(() => {

@@ -9,3 +9,6 @@ artifacts/
 publish/
 
 *.bak
+
+graphify-out/
+AGENTS.md
