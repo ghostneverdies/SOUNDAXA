@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SOUNDAXA</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="SOUNDAXA.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 
@@ -14,10 +14,10 @@
 
   <div class="app">
 
-    
+
     <header class="titlebar" id="titlebar">
       <div class="brand" id="brand" title="Drag to move">
-        <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="logo" aria-hidden="true"><img src="SOUNDAXA.svg" alt="" draggable="false"></span>
         <span class="brand-text"><b>SOUNDAXA</b><small>by GHO5T</small></span>
       </div>
 
@@ -42,10 +42,10 @@
       </div>
     </header>
 
-    
+
     <div class="views">
 
-      
+
       <section class="view active" id="view-sounds" role="tabpanel" aria-label="Library">
         <div class="toolbar">
           <div class="search">
@@ -102,7 +102,7 @@
         </main>
       </section>
 
-      
+
       <section class="view" id="view-myinstants" role="tabpanel" aria-label="Myinstants" hidden>
         <div class="toolbar">
           <button class="btn icon" id="miHome" title="Back to the front page" aria-label="Home"
@@ -123,7 +123,8 @@
 
           <div class="toolbar-spacer"></div>
 
-          <button class="btn icon mi-refresh" id="miRefresh" title="Refresh" aria-label="Refresh" data-icon="refresh"></button>
+          <button class="btn icon mi-refresh" id="miRefresh" title="Refresh" aria-label="Refresh"
+            data-icon="refresh"></button>
           <button class="btn icon" id="miDensity" title="Switch layout" aria-label="Switch layout"
             data-icon="list"></button>
         </div>
@@ -157,7 +158,7 @@
         </div>
       </section>
 
-      
+
       <section class="view" id="view-youtube" role="tabpanel" aria-label="YouTube" hidden>
         <main class="yt-main">
           <div class="yt-stage" id="ytStage"></div>
@@ -167,7 +168,7 @@
 
     </div>
 
-    
+
     <footer class="bottom-bar">
       <div class="vol-row">
         <div class="vol-control" id="broadcastVolControl">
