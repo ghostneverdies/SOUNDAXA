@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" role="img" aria-label="SOUNDAXA animated logo">
+  <defs>
+    <linearGradient id="purpleBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#A79BFF"/>
+      <stop offset="100%" stop-color="#8C7CFF"/>
+    </linearGradient>
+    <linearGradient id="tealBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="100%" stop-color="#5EEAD4"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="10" fill="#0B0D11"/>
+  
+  <g>
+    <!-- bar 1: max h 8 -->
+    <rect x="7.25" fill="url(#purpleBar)" width="2.5" rx="1.25" y="12" height="8" opacity="0.65">
+      <animate attributeName="height" values="3.6;8;3.6" keyTimes="0;0.5;1" dur="1.2s" begin="-0.2s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <animate attributeName="y" values="14.2;12;14.2" keyTimes="0;0.5;1" dur="1.2s" begin="-0.2s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <animate attributeName="opacity" values="0.55;1;0.55" keyTimes="0;0.5;1" dur="1.2s" begin="-0.2s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+    </rect>
+    <!-- bar 2: max h 16 -->
+    <rect x="12.25" fill="url(#purpleBar)" width="2.5" rx="1.25" y="8" height="16" opacity="0.65">
+      <animate attributeName="height" values="7.2;16;7.2" keyTimes="0;0.5;1" dur="1.2s" begin="-0.7s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <animate attributeName="y" values="12.4;8;12.4" keyTimes="0;0.5;1" dur="1.2s" begin="-0.7s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <animate attributeName="opacity" values="0.55;1;0.55" keyTimes="0;0.5;1" dur="1.2s" begin="-0.7s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+    </rect>
+    <!-- bar 3: max h 11 -->
+    <rect x="17.25" fill="url(#purpleBar)" width="2.5" rx="1.25" y="10.5" height="11" opacity="0.65">
+      <animate attributeName="height" values="4.95;11;4.95" keyTimes="0;0.5;1" dur="1.2s" begin="-0.4s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <animate attributeName="y" values="13.525;10.5;13.525" keyTimes="0;0.5;1" dur="1.2s" begin="-0.4s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <animate attributeName="opacity" values="0.55;1;0.55" keyTimes="0;0.5;1" dur="1.2s" begin="-0.4s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+    </rect>
+    <!-- bar 4: max h 6 -->
+    <rect x="22.25" fill="url(#tealBar)" width="2.5" rx="1.25" y="13" height="6" opacity="0.65">
+      <animate attributeName="height" values="2.7;6;2.7" keyTimes="0;0.5;1" dur="1.2s" begin="-0.9s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <animate attributeName="y" values="14.65;13;14.65" keyTimes="0;0.5;1" dur="1.2s" begin="-0.9s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+      <animate attributeName="opacity" values="0.55;1;0.55" keyTimes="0;0.5;1" dur="1.2s" begin="-0.9s" repeatCount="indefinite" calcMode="spline" keySplines=".42 0 .58 1;.42 0 .58 1"/>
+    </rect>
+  </g>
+</svg>
