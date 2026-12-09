@@ -33,6 +33,7 @@ const ICON = {
   chevron: '<path d="M6 9l6 6 6-6"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
   sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="18" r="2"/>',
+  scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="m14.47 14.48 5.53 5.52"/><path d="M8.12 8.12 12 12"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>',
   headphones: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/>',
   play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
@@ -432,19 +433,21 @@ function trigger(id) {
   if (wasActive) {
     if (state.clickRestart) {
       // restarting: keep playing visuals, reset progress for immediate feedback
+      pad.restartAt = performance.now();
       pad.el.classList.remove('stopping');
       pad.el.classList.add('playing');
       pad.fill.style.transform = 'scaleX(0)';
       pad.rem = null;
-      if (pad.data?.duration > 0) pad.time.textContent = fmt(pad.data.duration);
+      pad.time.textContent = pad.data?.duration > 0 ? fmt(pad.data.duration) : pad.time.textContent;
     } else {
       pad.el.classList.add('stopping');
     }
   } else {
     markPlaying(id);
+    pad.restartAt = 0;
     pad.el.classList.remove('stopping');
     pad.rem = null;
-    if (pad.data?.duration > 0) pad.time.textContent = fmt(pad.data.duration);
+    pad.time.textContent = pad.data?.duration > 0 ? fmt(pad.data.duration) : pad.time.textContent;
   }
 }
 
@@ -611,7 +614,8 @@ function openMenu(id, x, y) {
   menu.innerHTML =
     `<button role="menuitem" data-act="play">${ico('play')}<span>${playing ? 'Restart' : 'Play'}</span></button>` +
     `<button role="menuitemcheckbox" aria-checked="${loop}" data-act="loop">${ico('repeat')}<span>Loop</span><span class="check">${ico('check')}</span></button>` +
-    `<button role="menuitem" data-act="settings">${ico('sliders')}<span>Sound settings…</span></button>` +
+    `<button role="menuitem" data-act="settings">${ico('settings')}<span>Sound settings</span></button>` +
+    `<button role="menuitem" data-act="edit">${ico('scissors')}<span>Edit sound</span></button>` +
     '<hr>' +
     `<button role="menuitem" data-act="reveal">${ico('folder')}<span>Show in folder</span></button>` +
     `<button role="menuitem" class="danger" data-act="remove">${ico('trash')}<span>Remove sound</span></button>`;
@@ -648,7 +652,20 @@ menu.addEventListener('click', (e) => {
     return;
   }
   closeMenu();
-  if (act === 'play') { post({ type: 'toggle', id, restart: true }); markPlaying(id); }
+  if (act === 'play') {
+    const wasActive = state.active.has(id);
+    post({ type: 'toggle', id, restart: true });
+    const pad = pads.get(id);
+    if (pad) {
+      pad.restartAt = wasActive ? performance.now() : 0;
+      pad.rem = null;
+      pad.el.classList.remove('stopping');
+      pad.el.classList.add('playing');
+      pad.fill.style.transform = 'scaleX(0)';
+      if (pad.data?.duration > 0) pad.time.textContent = fmt(pad.data.duration);
+      if (!wasActive) { state.active.set(id, 0); updateCount(); }
+    }
+  }
   else if (act === 'settings') openSoundSettings(id);
   else if (act === 'edit') openSoundEditor(id);
   else if (act === 'reveal') post({ type: 'reveal', id });
@@ -675,11 +692,11 @@ function closeModal() {
   if (m.onClose) m.onClose();
 }
 
-function openModal({ title, subtitle, body, footer, onClose }) {
+function openModal({ title, subtitle, body, footer, onClose, wide = false }) {
   closeMenu();
   closeModal();
   const backdrop = el('div', 'modal-backdrop');
-  const card = el('div', 'modal-card');
+  const card = el('div', 'modal-card' + (wide ? ' modal-wide' : ''));
   const head = el('div', 'modal-head');
   const titles = el('div', 'modal-title');
   titles.append(el('h2', null, title));
@@ -742,6 +759,259 @@ function field(labelText, control) {
   const f = el('div', 'field');
   f.append(el('label', null, labelText), control);
   return f;
+}
+
+
+function openSoundEditor(id) {
+  const d = state.sounds.find(s => s.id === id);
+  if (!d) return;
+  const fileUrl = 'https://media.local/' + encodeURIComponent(d.file || '');
+  const body = el('div', 'sound-edit');
+
+  const top = el('div', 'sound-edit-top');
+  const name = el('div', 'sound-edit-name', d.name || 'Sound');
+  const meta = el('div', 'sound-edit-meta', 'Select the part to keep or remove.');
+  top.append(name, meta);
+
+  const waveWrap = el('div', 'wave-wrap');
+  const canvas = document.createElement('canvas');
+  canvas.className = 'wave-canvas';
+  canvas.width = 1200; canvas.height = 220;
+  const overlay = el('div', 'wave-overlay');
+  const sel = el('div', 'wave-sel');
+  const playhead = el('div', 'wave-playhead');
+  const handleL = el('button', 'wave-handle left'); handleL.type = 'button'; handleL.setAttribute('aria-label', 'Selection start');
+  const handleR = el('button', 'wave-handle right'); handleR.type = 'button'; handleR.setAttribute('aria-label', 'Selection end');
+  sel.append(handleL, handleR);
+  overlay.append(sel, playhead);
+  waveWrap.append(canvas, overlay);
+
+  const times = el('div', 'wave-times');
+  const tStart = el('span', null, '0:00');
+  const tSel = el('span', 'wave-times-sel', 'Selection 0:00 – 0:00');
+  const tEnd = el('span', null, '0:00');
+  times.append(tStart, tSel, tEnd);
+
+  const controls = el('div', 'wave-controls');
+  const modeWrap = el('div', 'segmented');
+  const keepBtn = el('button', 'seg active'); keepBtn.type = 'button'; keepBtn.textContent = 'Keep selected';
+  const removeBtn = el('button', 'seg'); removeBtn.type = 'button'; removeBtn.textContent = 'Remove selected';
+  modeWrap.append(keepBtn, removeBtn);
+
+  const timeInputs = el('div', 'wave-inputs');
+  const inStart = document.createElement('input'); inStart.type = 'number'; inStart.min = '0'; inStart.step = '0.01'; inStart.className = 'wave-num';
+  const inEnd = document.createElement('input'); inEnd.type = 'number'; inEnd.min = '0'; inEnd.step = '0.01'; inEnd.className = 'wave-num';
+  const startWrap = el('label', 'wave-field'); startWrap.append(el('span', null, 'Start (s)'), inStart);
+  const endWrap = el('label', 'wave-field'); endWrap.append(el('span', null, 'End (s)'), inEnd);
+  timeInputs.append(startWrap, endWrap);
+
+  controls.append(modeWrap, timeInputs);
+
+  const transport = el('div', 'wave-transport');
+  const playBtn = button('Play', 'btn subtle');
+  playBtn.innerHTML = ico('play') + '<span>Play</span>';
+  const playSelBtn = button('Play selection', 'btn subtle');
+  playSelBtn.innerHTML = ico('play') + '<span>Play selection</span>';
+  const zoomHint = el('div', 'mini-note wave-note', 'Tip: drag the handles to trim. Preview before saving.');
+  transport.append(playBtn, playSelBtn, zoomHint);
+
+  const status = el('div', 'mini-note');
+  body.append(top, waveWrap, times, controls, transport, status);
+
+  const foot = el('div', 'modal-foot');
+  const cancel = button('Cancel', 'btn subtle');
+  const spacer = el('div', 'spacer');
+  const save = button('Save edit', 'btn primary');
+  foot.append(spacer, cancel, save);
+
+  const audio = new Audio(fileUrl);
+  audio.preload = 'auto';
+  let duration = Number(d.duration) || 0;
+  let selA = 0;
+  let selB = Math.max(0, duration);
+  let mode = 'keep';
+  let dragging = null; // 'l' | 'r' | 'new'
+  let dragAnchor = 0;
+
+  function fmtSec(s) { s = Math.max(0, Number(s) || 0); const m = Math.floor(s / 60); const ss = (s % 60).toFixed(2).padStart(5, '0'); return m + ':' + ss; }
+  function clampSel() {
+    selA = clamp(selA, 0, duration);
+    selB = clamp(selB, 0, duration);
+    if (selB < selA) { const t = selA; selA = selB; selB = t; }
+    if (selB - selA < 0.01 && duration > 0.01) {
+      if (dragging === 'l') selA = Math.max(0, selB - 0.01);
+      else selB = Math.min(duration, selA + 0.01);
+    }
+  }
+  function paintSel() {
+    clampSel();
+    const pctA = duration ? (selA / duration) * 100 : 0;
+    const pctB = duration ? (selB / duration) * 100 : 100;
+    sel.style.left = pctA + '%';
+    sel.style.width = Math.max(0, pctB - pctA) + '%';
+    tSel.textContent = `Selection ${fmtSec(selA)} – ${fmtSec(selB)} (${fmtSec(selB - selA)})`;
+    inStart.value = selA.toFixed(2);
+    inEnd.value = selB.toFixed(2);
+    tEnd.textContent = fmtSec(duration);
+  }
+  function paintPlayhead() {
+    const p = duration ? (audio.currentTime / duration) * 100 : 0;
+    playhead.style.left = clamp(p, 0, 100) + '%';
+  }
+  function xToTime(clientX) {
+    const r = waveWrap.getBoundingClientRect();
+    const p = clamp((clientX - r.left) / Math.max(1, r.width), 0, 1);
+    return p * duration;
+  }
+  function setMode(m) {
+    mode = m;
+    keepBtn.classList.toggle('active', m === 'keep');
+    removeBtn.classList.toggle('active', m === 'remove');
+    meta.textContent = m === 'keep' ? 'Keep only the highlighted part.' : 'Remove the highlighted part and keep the rest.';
+  }
+
+  function drawWave(buffer) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    // background
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(111,214,163,0.10)');
+    g.addColorStop(1, 'rgba(143,220,242,0.03)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    const data = buffer.getChannelData(0);
+    const step = Math.max(1, Math.floor(data.length / w));
+    const mid = h / 2;
+    ctx.beginPath();
+    for (let x = 0; x < w; x++) {
+      const start = x * step;
+      let min = 1, max = -1;
+      for (let j = 0; j < step; j++) { const v = data[start + j] || 0; if (v < min) min = v; if (v > max) max = v; }
+      const y1 = mid + min * mid * 0.92;
+      const y2 = mid + max * mid * 0.92;
+      ctx.moveTo(x + 0.5, y1);
+      ctx.lineTo(x + 0.5, y2);
+    }
+    ctx.strokeStyle = 'rgba(180, 245, 220, 0.85)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // midline
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.beginPath(); ctx.moveTo(0, mid + 0.5); ctx.lineTo(w, mid + 0.5); ctx.stroke();
+  }
+
+  function drawPlaceholder() {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.03)'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(111,214,163,0.25)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x < w; x += 2) { const y = h / 2 + Math.sin(x / 18) * 18 * Math.sin(x / 120 + 0.4); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  drawPlaceholder();
+
+  // load duration/waveform
+  audio.addEventListener('loadedmetadata', () => {
+    duration = audio.duration || duration || 0;
+    if (!selB || selB > duration) selB = duration;
+    tEnd.textContent = fmtSec(duration);
+    paintSel();
+  });
+  audio.addEventListener('timeupdate', paintPlayhead);
+  audio.addEventListener('ended', () => { playBtn.innerHTML = ico('play') + '<span>Play</span>'; });
+
+  (async () => {
+    try {
+      status.textContent = 'Loading waveform…';
+      const res = await fetch(fileUrl);
+      const arr = await res.arrayBuffer();
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AC();
+      const buf = await ctx.decodeAudioData(arr.slice(0));
+      duration = buf.duration || duration;
+      selB = duration;
+      tEnd.textContent = fmtSec(duration);
+      drawWave(buf);
+      paintSel();
+      status.textContent = '';
+      ctx.close?.();
+    } catch (err) {
+      status.textContent = 'Waveform preview unavailable. You can still trim by time.';
+      if (!duration) { duration = Number(d.duration) || 0; selB = duration; paintSel(); }
+    }
+  })();
+
+  // interactions
+  waveWrap.addEventListener('pointerdown', (e) => {
+    if (!duration) return;
+    if (e.target === handleL) { dragging = 'l'; }
+    else if (e.target === handleR) { dragging = 'r'; }
+    else {
+      dragging = 'new'; dragAnchor = xToTime(e.clientX); selA = dragAnchor; selB = dragAnchor;
+    }
+    waveWrap.setPointerCapture?.(e.pointerId);
+    paintSel();
+  });
+  waveWrap.addEventListener('pointermove', (e) => {
+    if (!dragging || !duration) return;
+    const t = xToTime(e.clientX);
+    if (dragging === 'l') selA = Math.min(t, selB - 0.01);
+    else if (dragging === 'r') selB = Math.max(t, selA + 0.01);
+    else { selA = Math.min(dragAnchor, t); selB = Math.max(dragAnchor, t); }
+    paintSel();
+  });
+  const endDrag = () => { dragging = null; };
+  waveWrap.addEventListener('pointerup', endDrag);
+  waveWrap.addEventListener('pointercancel', endDrag);
+  waveWrap.addEventListener('lostpointercapture', endDrag);
+
+  inStart.addEventListener('change', () => { selA = Number(inStart.value) || 0; paintSel(); });
+  inEnd.addEventListener('change', () => { selB = Number(inEnd.value) || 0; paintSel(); });
+  keepBtn.addEventListener('click', () => setMode('keep'));
+  removeBtn.addEventListener('click', () => setMode('remove'));
+
+  playBtn.addEventListener('click', () => {
+    if (audio.paused) { audio.play().catch(() => { }); playBtn.innerHTML = ico('pause') + '<span>Pause</span>'; }
+    else { audio.pause(); playBtn.innerHTML = ico('play') + '<span>Play</span>'; }
+  });
+  playSelBtn.addEventListener('click', () => {
+    clampSel();
+    audio.currentTime = selA;
+    audio.play().catch(() => { });
+    playBtn.innerHTML = ico('pause') + '<span>Pause</span>';
+    const stopAt = selB;
+    const onTime = () => {
+      if (audio.currentTime >= stopAt - 0.02) { audio.pause(); audio.removeEventListener('timeupdate', onTime); playBtn.innerHTML = ico('play') + '<span>Play</span>'; }
+    };
+    audio.addEventListener('timeupdate', onTime);
+  });
+
+  const m = openModal({ title: 'Edit sound', subtitle: d.name || 'Trim audio for this soundboard.', body, footer: foot, wide: true });
+  paintSel(); setMode('keep');
+
+  cancel.addEventListener('click', () => { audio.pause(); m.close(); });
+  save.addEventListener('click', () => {
+    clampSel();
+    if (selB - selA < 0.05) { status.textContent = 'Selection is too short.'; return; }
+    if (mode === 'remove' && selA <= 0.01 && selB >= duration - 0.01) { status.textContent = 'That would remove the whole sound.'; return; }
+    save.disabled = true;
+    save.textContent = 'Saving...';
+    status.textContent = 'Applying edit...';
+    post({ type: 'sound.edit', id: d.id, mode, start: selA, end: selB });
+    // close optimistically; host will toast and refresh library
+    setTimeout(() => { audio.pause(); m.close(); }, 250);
+  });
+
+  // cleanup when modal is removed
+  const obs = new MutationObserver(() => {
+    if (!document.body.contains(m.card)) { try { audio.pause(); } catch {} obs.disconnect(); }
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
 }
 
 function openSoundSettings(id) {
@@ -1408,6 +1678,8 @@ function instantCard(item) {
   card.addEventListener('click', (e) => {
     if (e.target.closest('.mi-add')) return;
     if (e.detail) card.blur();
+    // optimistic: show duration/playing feel immediately
+    if (ref.data?.duration > 0 && !ref.el.classList.contains('playing')) ref.time.textContent = fmt(ref.data.duration);
     preview();
   });
   card.addEventListener('contextmenu', (e) => {
@@ -1470,6 +1742,7 @@ function onPreviewProgress(it) {
   const ref = state.instants.get(state.previewUrl);
   if (!ref) return;
   const dur = Number(it.duration) || Number(ref.data?.duration) || 0;
+  if (dur > 0 && ref.data) ref.data.duration = dur;
   const p = clamp(Number(it.progress) || 0, 0, 1);
   ref.fill.style.transform = `scaleX(${p})`;
   if (dur > 0) {
@@ -1483,7 +1756,7 @@ function clearPreviewCard(url) {
   if (!ref) return;
   ref.el.classList.remove('playing', 'stopping');
   ref.fill.style.transform = 'scaleX(0)';
-  ref.time.textContent = (ref.data?.duration > 0 ? fmt(ref.data.duration) : '');
+  ref.time.textContent = (ref.data?.duration > 0 ? fmt(ref.data.duration) : ref.time.textContent);
   ref.rem = null;
 }
 
@@ -1504,10 +1777,12 @@ function setPreview(url, playing, loading, title) {
   const ref = state.instants.get(url);
   if (!ref) return;
   ref.el.classList.toggle('playing', !!playing || !!state.previewLoading);
-  ref.el.classList.toggle('stopping', !playing && !state.previewLoading);
-  if (!playing && !state.previewLoading) {
+  ref.el.classList.toggle('stopping', false);
+  if (playing || state.previewLoading) {
+    if (ref.data?.duration > 0 && !ref.time.textContent) ref.time.textContent = fmt(ref.data.duration);
+  } else {
     ref.fill.style.transform = 'scaleX(0)';
-    ref.time.textContent = '';
+    ref.time.textContent = (ref.data?.duration > 0 ? fmt(ref.data.duration) : ref.time.textContent);
     ref.rem = null;
   }
 }
