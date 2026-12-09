@@ -175,9 +175,12 @@
             data-icon="volume"></button>
           <div class="vol-meta">
             <span class="vol-label">Broadcast</span>
-            <span class="vol-value" id="broadcastVal">100%</span>
           </div>
-          <input id="volBroadcast" type="range" min="0" max="2" step="0.01" value="1" aria-label="Broadcast volume">
+          <div class="vol-slider" id="broadcastSlider">
+            <span class="vol-bubble" id="broadcastVal">100%</span>
+            <input id="volBroadcast" type="range" min="0" max="2" step="0.01" value="1" aria-label="Broadcast volume">
+            <div class="vol-scale" aria-hidden="true"><span class="s100">100%</span><span class="s200">200%</span></div>
+          </div>
         </div>
 
         <div class="vol-control" id="listeningVolControl">
@@ -185,9 +188,12 @@
             data-icon="volume"></button>
           <div class="vol-meta">
             <span class="vol-label">Listening <small>local only</small></span>
-            <span class="vol-value" id="listeningVal">100%</span>
           </div>
-          <input id="volListening" type="range" min="0" max="2" step="0.01" value="1" aria-label="Listening volume">
+          <div class="vol-slider" id="listeningSlider">
+            <span class="vol-bubble" id="listeningVal">100%</span>
+            <input id="volListening" type="range" min="0" max="2" step="0.01" value="1" aria-label="Listening volume">
+            <div class="vol-scale" aria-hidden="true"><span class="s100">100%</span><span class="s200">200%</span></div>
+          </div>
         </div>
       </div>
 
