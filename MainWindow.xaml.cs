@@ -38,7 +38,7 @@ public partial class MainWindow : Window
     private bool appWebReady, appWebWarningOpen, routingInitialized;
     private DispatcherTimer? webViewRetry;
 
-    private bool webReady, webInitAttempted, youtubePlaying, showingYouTube;
+    private bool webReady, webInitAttempted, webInitializing, youtubePlaying, showingYouTube;
     private bool youTubeOccluded;
     private uint webCapturePid;
     private string? youTubeUserData;
@@ -688,9 +688,21 @@ public partial class MainWindow : Window
 
     private void StopAllPlayback()
     {
+        var hadPreview = myinstantsPlayback != null || myinstantsSoundActive || myinstantsSoundUrl.Length > 0;
         myinstantsPlayback?.Cancel();
-        try { library.StopAll(); } catch (Exception ex) { Toast(ex.Message, "error"); }
-        _ = StopYouTubePlaybackAsync();
+        try
+        {
+            library.Stop(PreviewId); // Myinstants preview
+            library.StopAll();       // offline library sounds
+        }
+        catch (Exception ex) { Toast(ex.Message, "error"); }
+        if (hadPreview)
+        {
+            myinstantsSoundUrl = "";
+            myinstantsSoundActive = false;
+            Post(new { type = "myinstants.preview", url = "", playing = false, loading = false });
+        }
+        _ = StopYouTubePlaybackAsync(); // pauses only, keeps position
         SamplePlayback();
     }
 
@@ -1304,7 +1316,26 @@ public partial class MainWindow : Window
     private void UpdateYouTubeVisibility()
     {
         if (YouTubeWeb == null) return;
-        YouTubeWeb.Visibility = showingYouTube && webReady && !youTubeOccluded ? Visibility.Visible : Visibility.Collapsed;
+        var want = showingYouTube && (webReady || webInitializing) && !youTubeOccluded;
+        var next = want ? Visibility.Visible : Visibility.Collapsed;
+        YouTubeWeb.Visibility = next;
+        if (want) BringYouTubeToFront();
+    }
+
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    // Both WebView2 controls are separate native windows, so WPF's XAML order does not decide
+    // which one is drawn on top. Put the YouTube window above the app UI window explicitly.
+    private void BringYouTubeToFront()
+    {
+        try
+        {
+            var h = YouTubeWeb?.Handle ?? IntPtr.Zero;
+            if (h == IntPtr.Zero) return;
+            const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
+            SetWindowPos(h, IntPtr.Zero /* HWND_TOP */, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); }
     }
 
     private void PositionYouTube(double x, double y, double width, double height)
@@ -1336,7 +1367,22 @@ public partial class MainWindow : Window
                 youTubeUserData = CreateWebViewUserData();
                 var opts = new CoreWebView2EnvironmentOptions();
                 var env = await CoreWebView2Environment.CreateAsync(null, youTubeUserData, opts);
-                await YouTubeWeb.EnsureCoreWebView2Async(env);
+                // A collapsed WPF WebView2 has no HWND and can wait forever to initialize,
+                // so keep it visible (already positioned over the YouTube stage) while it starts.
+                YouTubeWeb.DefaultBackgroundColor = System.Drawing.Color.FromArgb(11, 13, 18);
+                webInitializing = true;
+                UpdateYouTubeVisibility();
+                var init = YouTubeWeb.EnsureCoreWebView2Async(env);
+                var finished = await Task.WhenAny(init, Task.Delay(TimeSpan.FromSeconds(20)));
+                if (finished != init)
+                {
+                    webInitializing = false;
+                    UpdateYouTubeVisibility();
+                    webInitAttempted = false;
+                    Post(new { type = "youtube.status", text = "YouTube is taking too long to start. Switch tabs and come back to retry.", visible = true });
+                    return;
+                }
+                await init;
             }
 
             var core = YouTubeWeb.CoreWebView2;
@@ -1359,6 +1405,8 @@ public partial class MainWindow : Window
             SyncYouTubePlaybackState();
 
             webReady = true;
+            webInitializing = false;
+            Post(new { type = "youtube.status", text = "", visible = false });
             if (YouTubeWeb.Source == null || YouTubeWeb.Source.ToString() == "about:blank") YouTubeWeb.Source = new Uri("https://www.youtube.com");
             UpdateYouTubeVisibility();
             _ = Dispatcher.InvokeAsync(async () =>
@@ -1381,11 +1429,14 @@ public partial class MainWindow : Window
                 return;
             }
             Debug.WriteLine(ex);
+            webInitializing = false;
+            UpdateYouTubeVisibility();
             webInitAttempted = false;
             Post(new { type = "youtube.status", text = "YouTube could not start: " + ex.Message, visible = true });
         }
     }
 
+    // Pauses the YouTube video where it is (no seek, no reload) so the person can resume it.
     private async Task StopYouTubePlaybackAsync()
     {
         try
@@ -1394,15 +1445,13 @@ public partial class MainWindow : Window
             if (core == null) return;
             const string script = @"(() => {
   try {
-    const yt = document.querySelector('ytd-app')?.__data?.playerApi_ || document.getElementById('movie_player');
-    if (yt?.pauseVideo) { try { yt.pauseVideo(); } catch {} }
-    document.querySelectorAll('video,audio').forEach(m => { try { m.pause(); } catch {} });
+    const player = document.getElementById('movie_player');
+    if (player && typeof player.pauseVideo === 'function') { try { player.pauseVideo(); } catch {} }
+    document.querySelectorAll('video,audio').forEach(m => { try { if (!m.paused) m.pause(); } catch {} });
   } catch {}
 })();";
             await core.ExecuteScriptAsync(script);
             youtubePlaying = false;
-            webCapturePid = 0;
-            if (AudioRouter.IsRunning) await Task.Run(() => AudioRouter.SetWebCapture(0));
             Post(new { type = "youtube.state", playing = false });
             SamplePlayback();
         }
@@ -1604,7 +1653,7 @@ internal static class MyinstantsCatalog
     public static bool IsMyinstants(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "https" && (uri.Host == "www.myinstants.com" || uri.Host == "myinstants.com");
     public static async Task<InstantSound[]> Browse(string query, int section, int page, CancellationToken token)
     {
-        var route = query.Length > 0 ? "en/search/?name=" + Uri.EscapeDataString(query) + "&" : section == 1 ? "en/hall-of-fame/?" : section == 2 ? "en/just-added/?" : "en/index/pk/?";
+        var route = query.Length > 0 ? "en/search/?name=" + Uri.EscapeDataString(query) + "&" : section == 1 ? "en/best_of_all_time/?" : section == 2 ? "en/recent/?" : "en/index/pk/?";
         using var request = new HttpRequestMessage(HttpMethod.Get, Home + route + "page=" + page);
         request.Headers.UserAgent.ParseAdd("SOUNDAXA/1.0");
         using var response = await http.SendAsync(request, token);
