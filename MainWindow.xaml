@@ -27,9 +27,7 @@
         <wv2:WebView2 x:Name="AppWeb" />
 
         <Canvas x:Name="YouTubeLayer">
-            <wv2:WebView2
-                x:Name="YouTubeWeb"
-                Visibility="Collapsed" />
+            <wv2:WebView2 x:Name="YouTubeWeb" Visibility="Collapsed" />
         </Canvas>
 
         <tb:TaskbarIcon
