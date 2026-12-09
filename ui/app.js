@@ -114,7 +114,9 @@ const volListening = $('#volListening');
 const muteBroadcastBtn = $('#muteBroadcast');
 const muteListeningBtn = $('#muteListening');
 const broadcastVal = $('#broadcastVal');
+const broadcastSlider = $('#broadcastSlider');
 const listeningVal = $('#listeningVal');
+const listeningSlider = $('#listeningSlider');
 const menu = $('#menu');
 const toasts = $('#toasts');
 const dropEl = $('#drop');
@@ -174,6 +176,15 @@ tabsBar.addEventListener('click', (e) => {
 
 const volumeBinders = { broadcast: null, listening: null, mic: null };
 
+// Live volume bubble: follows the slider thumb and hides on the labelled 100% / 200% marks.
+function paintVolumeBubble(slider, bubble, v, muted) {
+  const pct = Math.round(v * 100);
+  slider.style.setProperty('--p', String(v / 2));
+  bubble.textContent = pct + '%';
+  bubble.classList.toggle('off', pct === 100 || pct === 200);
+  bubble.classList.toggle('muted', !!muted);
+}
+
 function paintBroadcastVolume() {
   const v = clamp(state.volume, 0, 2);
   volBroadcast.value = String(v);
@@ -182,7 +193,7 @@ function paintBroadcastVolume() {
   setIcon(muteBroadcastBtn, off ? 'muted' : 'volume');
   muteBroadcastBtn.setAttribute('aria-pressed', String(state.muted));
   muteBroadcastBtn.title = state.muted ? 'Unmute broadcast' : 'Mute broadcast';
-  broadcastVal.textContent = Math.round((state.muted ? 0 : v) * 100) + '%';
+  paintVolumeBubble(broadcastSlider, broadcastVal, v, state.muted);
   if (volumeBinders.broadcast) volumeBinders.broadcast(v, state.muted);
 }
 
@@ -209,7 +220,7 @@ function paintListeningVolume() {
   setIcon(muteListeningBtn, off ? 'muted' : 'volume');
   muteListeningBtn.setAttribute('aria-pressed', String(state.listeningMuted));
   muteListeningBtn.title = state.listeningMuted ? 'Unmute listening' : 'Mute listening';
-  listeningVal.textContent = Math.round((state.listeningMuted ? 0 : v) * 100) + '%';
+  paintVolumeBubble(listeningSlider, listeningVal, v, state.listeningMuted);
   if (volumeBinders.listening) volumeBinders.listening(v, state.listeningMuted);
 }
 
@@ -372,7 +383,9 @@ function openBoardSettings() {
 
 document.querySelector('#boardSettings')?.addEventListener('click', openBoardSettings);
 function updateCount() {
-  const n = state.active.size;
+  const n = state.active.size
+    + (state.previewPlaying || state.previewLoading ? 1 : 0)
+    + (state.ytPlaying ? 1 : 0);
   countEl.textContent = n || '';
   stopBtn.disabled = n === 0;
   stopBtn.classList.toggle('live', n > 0);
@@ -1056,15 +1069,20 @@ function volumeTile(label, note) {
   const meta = el('div', 'vol-meta');
   const name = el('span', 'vol-label', label);
   if (note) name.append(el('small', null, note));
-  const val = el('span', 'vol-value', '100%');
-  meta.append(name, val);
+  meta.append(name);
+  const slider = el('div', 'vol-slider');
+  const val = el('span', 'vol-bubble', '100%');
   const input = el('input');
   input.type = 'range';
   input.min = '0';
   input.max = '2';
   input.step = '0.01';
   input.setAttribute('aria-label', label);
-  root.append(mute, meta, input);
+  const scale = el('div', 'vol-scale');
+  scale.setAttribute('aria-hidden', 'true');
+  scale.append(el('span', 's100', '100%'), el('span', 's200', '200%'));
+  slider.append(val, input, scale);
+  root.append(mute, meta, slider);
   return {
     root, mute, input,
     paint(value, muted) {
@@ -1075,16 +1093,18 @@ function volumeTile(label, note) {
       setIcon(mute, off ? 'muted' : 'volume');
       mute.setAttribute('aria-pressed', String(!!muted || v === 0));
       mute.title = off ? 'Unmute' : 'Mute';
-      val.textContent = Math.round((muted ? 0 : v) * 100) + '%';
+      paintVolumeBubble(slider, val, v, muted);
     },
   };
 }
 
 function levelMeter(label) {
+  // Linear 0-200% scale: the 100% mark sits exactly in the middle.
   const SEGMENTS = 48;
-  const FLOOR_DB = -60;
-  const CEIL_DB = 20 * Math.log10(2);
-  const RANGE_DB = CEIL_DB - FLOOR_DB;
+  const MAX = 2;
+  const ATTACK_INSTANT = true;
+  const RELEASE_PER_MS = 0.00065; // fraction of full scale per ms (~1.5s to fall from 200%)
+  const wrap = el('div', 'meter-wrap');
   const meter = el('div', 'meter segmented');
   meter.setAttribute('role', 'meter');
   meter.setAttribute('aria-label', label);
@@ -1093,26 +1113,51 @@ function levelMeter(label) {
   const segs = [];
   for (let i = 0; i < SEGMENTS; i++) {
     const seg = el('i');
-    const db = FLOOR_DB + (i + 1) / SEGMENTS * RANGE_DB;
-    if (db > 0) seg.className = 'over';
-    else seg.style.setProperty('--hue', String(Math.round(40 + 25 * (db - FLOOR_DB) / -FLOOR_DB)));
+    const pos = (i + 1) / SEGMENTS; // 0..1 across 0-200%
+    let hue;
+    if (pos <= 0.5) hue = 145; // 0-100%: all green
+    else if (pos <= 0.625) hue = 145 - (pos - 0.5) / 0.125 * 95; // 100-125%: green -> yellow
+    else hue = 50 - (pos - 0.625) / 0.375 * 50; // 125-200%: yellow -> red at peak
+    seg.style.setProperty('--hue', String(Math.round(hue)));
     segs.push(seg);
     meter.append(seg);
   }
+  const scale = el('div', 'meter-scale');
+  const l0 = el('span', 'tick t0', '0');
+  const l100 = el('span', 'tick t100', '100%');
+  const l200 = el('span', 'tick t200', '200%');
+  scale.append(l0, l100, l200);
+  wrap.append(meter, scale);
+
   let shown = 0;
+  let target = 0;
   let lit = 0;
-  function paintMeter(raw) {
-    const peak = clamp(Number(raw) || 0, 0, 2);
-    const db = peak > 0 ? 20 * Math.log10(peak) : -90;
-    const target = clamp((db - FLOOR_DB) / RANGE_DB, 0, 1);
-    meter.setAttribute('aria-valuenow', String(Math.round(peak * 100)));
-    shown = target > shown ? target : Math.max(target, shown - 0.07);
+  let raf = 0;
+  let last = 0;
+  function render() {
     const next = Math.round(shown * SEGMENTS);
     if (next === lit) return;
     lit = next;
     for (let i = 0; i < SEGMENTS; i++) segs[i].classList.toggle('on', i < lit);
   }
-  return { meter, paintMeter };
+  function frame(t) {
+    const dt = last ? Math.min(100, t - last) : 16;
+    last = t;
+    if (shown > target) shown = Math.max(target, shown - RELEASE_PER_MS * dt);
+    render();
+    if (shown > target || shown > 0) {
+      if (shown <= 0.0001 && target <= 0) { shown = 0; render(); raf = 0; last = 0; return; }
+      raf = requestAnimationFrame(frame);
+    } else { raf = 0; last = 0; }
+  }
+  function paintMeter(raw) {
+    const peak = clamp(Number(raw) || 0, 0, MAX);
+    target = peak / MAX;
+    meter.setAttribute('aria-valuenow', String(Math.round(peak * 100)));
+    if (ATTACK_INSTANT && target > shown) { shown = target; render(); }
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+  return { meter: wrap, paintMeter };
 }
 
 function buildAudioModal() {
@@ -1393,11 +1438,13 @@ function setPreview(url, playing, loading, title) {
     state.previewUrl = '';
     state.previewPlaying = false;
     state.previewLoading = false;
+    updateCount();
     return;
   }
   state.previewUrl = url;
   state.previewPlaying = !!playing;
   if (loading != null) state.previewLoading = !!loading;
+  updateCount();
   const ref = state.instants.get(url);
   if (!ref) return;
   ref.el.classList.toggle('playing', !!playing || !!state.previewLoading);
@@ -1521,7 +1568,7 @@ function syncYouTubeOverlay() {
   post({ type: 'youtube.show', x: r.x, y: r.y, width: r.width, height: r.height });
 }
 
-function setYtPlaying(playing) { state.ytPlaying = !!playing; }
+function setYtPlaying(playing) { state.ytPlaying = !!playing; updateCount(); }
 
 function setYtStatus(text, visible) {
   state.ytStatusText = text || '';
