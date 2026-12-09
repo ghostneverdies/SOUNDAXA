@@ -316,7 +316,7 @@ internal sealed class LibraryIndex
 public sealed class LibraryAudio : IDisposable
 {
     public static string DataDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SOUNDAXA");
-    private static string AudioDirectory => Path.Combine(DataDirectory, "Audio");
+    internal static string AudioDirectory => Path.Combine(DataDirectory, "Audio");
     private static string StatePath => Path.Combine(DataDirectory, "library.json");
     private static readonly JsonSerializerSettings Json = new() { ContractResolver = new CamelCasePropertyNamesContractResolver(), Formatting = Formatting.Indented };
     private readonly Dictionary<string, Voice> voices = new();
