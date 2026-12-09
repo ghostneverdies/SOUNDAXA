@@ -323,6 +323,14 @@ pub(crate) fn run(
         }
         mic_active = current.mic_enabled;
         let mut peak = mixer.mix(&sound, &mic, current, &mut broadcast, &mut monitor);
+        // YouTube audio plays locally on its own and is not routed to the listening output, but
+        // it should still show up on the Listening meter. Meter only: no gain, no extra routing.
+        for frame in web_buf.iter() {
+            let level = crate::mixer::clean(frame[0])
+                .abs()
+                .max(crate::mixer::clean(frame[1]).abs());
+            peak[1] = peak[1].max(level);
+        }
         let web_gain = current.broadcast;
         if web_gain > 0. {
             for i in 0..FRAMES {
