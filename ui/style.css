@@ -145,8 +145,8 @@ select {
 .logo i {
   width: 2.5px;
   border-radius: 2px;
-  background: linear-gradient(180deg, #d9d2ff, var(--accent));
-  animation: logobars 1.5s var(--ease) infinite alternate;
+  background: linear-gradient(180deg, #d9f5ea, var(--accent));
+  animation: logobars 1.2s ease-in-out infinite;
 }
 
 .logo i:nth-child(1) {
@@ -170,12 +170,11 @@ select {
 }
 
 @keyframes logobars {
-  from {
-    transform: scaleY(.55);
-    opacity: .65;
+  0%, 100% {
+    transform: scaleY(.45);
+    opacity: .55;
   }
-
-  to {
+  50% {
     transform: scaleY(1);
     opacity: 1;
   }
@@ -2403,7 +2402,7 @@ select.danger,
 }
 
 .mi-refresh.spin svg {
-  animation: spin .7s cubic-bezier(.3, .8, .2, 1);
+  animation: spin .8s linear infinite;
 }
 
 .refresh-row {

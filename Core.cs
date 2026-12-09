@@ -123,6 +123,8 @@ public sealed class LibraryState
     public bool Compact { get; set; } = true;
     public bool MyinstantsCompact { get; set; }
     public bool LoopAll { get; set; }
+    public bool ClickRestart { get; set; }
+    public bool AllowOverlap { get; set; }
     public RoutingSettings Audio { get; set; } = new();
 }
 
@@ -444,7 +446,11 @@ public sealed class LibraryAudio : IDisposable
     public void Toggle(string id)
     {
         if (disposed) return;
-        if (voices.ContainsKey(id)) { Stop(id); return; }
+        if (voices.ContainsKey(id))
+        {
+            if (!State.ClickRestart) { Stop(id); return; }
+            Stop(id);
+        }
         var clip = id == preview.Id ? preview : Sound(id);
         var path = id == preview.Id ? clip.File : Path.Combine(AudioDirectory, clip.File);
         if (!File.Exists(path)) throw new FileNotFoundException("This audio file is missing. Remove this sound and import it again.");
@@ -463,9 +469,9 @@ public sealed class LibraryAudio : IDisposable
                 voice.Dispose();
                 if (!disposed && wasActive && args.Exception is { } error) PlaybackError?.Invoke("Playback failed: " + error.Message);
             }));
-            if (id != preview.Id)
-                foreach (var playingId in voices.Keys.Where(key => key != preview.Id).ToArray()) Stop(playingId);
-            voices.Add(id, voice);
+            if (id != preview.Id && !State.AllowOverlap)
+                foreach (var playingId in voices.Keys.Where(key => key != preview.Id && key != id).ToArray()) Stop(playingId);
+            voices[id] = voice;
             output.Play();
         }
         catch

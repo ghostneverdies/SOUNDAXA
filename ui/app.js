@@ -99,6 +99,10 @@ const state = {
   maximized: false,
   board: { id: '', name: 'Offline library', loop: false, count: 0 },
   hotkeyRecording: null,
+  clickRestart: false,
+  allowOverlap: false,
+  clickRestart: false,
+  allowOverlap: false,
 };
 
 const pads = new Map();
@@ -395,18 +399,26 @@ function markPlaying(id) {
   const pad = pads.get(id);
   if (!pad) return;
   state.active.set(id, 0);
+  pad.restartAt = 0;
   pad.el.classList.remove('stopping');
   pad.el.classList.add('playing');
   updateCount();
 }
 
+function padDurationText(pad) {
+  const d = pad?.data?.duration;
+  return d > 0 ? fmt(d) : '';
+}
+
 function markEnded(id) {
-  state.active.delete(id);
   const pad = pads.get(id);
+  if (pad && pad.restartAt && performance.now() - pad.restartAt < 500) return;
+  state.active.delete(id);
   if (pad) {
+    pad.restartAt = 0;
     pad.el.classList.remove('playing', 'stopping');
     pad.fill.style.transform = 'scaleX(0)';
-    pad.time.textContent = '';
+    pad.time.textContent = padDurationText(pad);
     pad.rem = null;
   }
   updateCount();
@@ -415,12 +427,24 @@ function markEnded(id) {
 function trigger(id) {
   const pad = pads.get(id);
   if (!pad) return;
+  const wasActive = state.active.has(id);
   post({ type: 'toggle', id, restart: false });
-  if (state.active.has(id)) {
-    pad.el.classList.add('stopping');
+  if (wasActive) {
+    if (state.clickRestart) {
+      // restarting: keep playing visuals, reset progress for immediate feedback
+      pad.el.classList.remove('stopping');
+      pad.el.classList.add('playing');
+      pad.fill.style.transform = 'scaleX(0)';
+      pad.rem = null;
+      if (pad.data?.duration > 0) pad.time.textContent = fmt(pad.data.duration);
+    } else {
+      pad.el.classList.add('stopping');
+    }
   } else {
     markPlaying(id);
     pad.el.classList.remove('stopping');
+    pad.rem = null;
+    if (pad.data?.duration > 0) pad.time.textContent = fmt(pad.data.duration);
   }
 }
 
@@ -443,6 +467,13 @@ function onProgress(items, youtube) {
       updateCount();
     }
     const p = clamp(Number(it.progress) || 0, 0, 1);
+    // after a restart click, ignore stale pre-restart frames briefly
+    if (pad.restartAt && performance.now() - pad.restartAt < 500 && p > 0.85) {
+      pad.fill.style.transform = 'scaleX(0)';
+      if (it.duration > 0) { pad.rem = null; pad.time.textContent = fmt(it.duration); }
+      continue;
+    }
+    if (pad.restartAt && p < 0.2) pad.restartAt = 0;
     pad.fill.style.transform = `scaleX(${p})`;
     if (it.duration > 0) {
       const rem = Math.max(0, Math.ceil(it.duration * (1 - p)));
@@ -619,6 +650,7 @@ menu.addEventListener('click', (e) => {
   closeMenu();
   if (act === 'play') { post({ type: 'toggle', id, restart: true }); markPlaying(id); }
   else if (act === 'settings') openSoundSettings(id);
+  else if (act === 'edit') openSoundEditor(id);
   else if (act === 'reveal') post({ type: 'reveal', id });
   else if (act === 'remove') post({ type: 'remove', id });
 });
@@ -1208,8 +1240,17 @@ function buildAudioModal() {
   switches.append(swMic, swHearSounds, swHearMic, swNoise, swEcho);
   radios.append(radiosHead, switches);
 
+  const playback = el('div', 'card-panel');
+  const playbackHead = el('div', 'card-panel-head');
+  playbackHead.append(el('h3', null, 'Playback'));
+  const playbackSwitches = el('div', 'switch-row');
+  const swRestart = switchRow('Restart on click', !!state.clickRestart);
+  const swOverlap = switchRow('Play over others', !!state.allowOverlap);
+  playbackSwitches.append(swRestart, swOverlap);
+  playback.append(playbackHead, playbackSwitches);
+
   const status = el('div', 'mini-note');
-  body.append(gridWrap, micField, refreshRow, levels, radios, status);
+  body.append(gridWrap, micField, refreshRow, levels, radios, playback, status);
 
   const foot = el('div', 'modal-foot');
   const reconnect = button('Reconnect', 'btn subtle');
@@ -1221,8 +1262,8 @@ function buildAudioModal() {
   foot.append(reconnect, spacer, cancel, apply);
 
   const m = openModal({
-    title: 'Audio settings',
-    subtitle: 'Choose where sounds go and how the microphone is routed.',
+    title: 'Settings',
+    subtitle: 'Audio devices, routing, and playback behavior.',
     body,
     footer: foot,
     onClose: () => { audioRefs = null; volumeBinders.broadcast = volumeBinders.listening = volumeBinders.mic = null; },
@@ -1278,6 +1319,18 @@ function buildAudioModal() {
 
   for (const c of [selBroadcast, selListening, selMicrophone]) c.addEventListener('change', syncAudioDirty);
   for (const sw of [swMic, swHearSounds, swHearMic, swNoise, swEcho]) sw.addEventListener('click', () => setTimeout(syncAudioDirty, 0));
+
+  swRestart.addEventListener('click', () => {
+    const v = swRestart.getAttribute('aria-pressed') === 'true';
+    state.clickRestart = v;
+    post({ type: 'settings.set', clickRestart: v });
+  });
+  swOverlap.addEventListener('click', () => {
+    const v = swOverlap.getAttribute('aria-pressed') === 'true';
+    state.allowOverlap = v;
+    post({ type: 'settings.set', allowOverlap: v });
+  });
+
 
   refresh.addEventListener('click', () => {
     refresh.classList.remove('spin');
@@ -1345,7 +1398,7 @@ function instantCard(item) {
     rem: null,
   };
   ref.label.textContent = displayName(item.name || 'Myinstants sound');
-  ref.time.textContent = '';
+  ref.time.textContent = item.duration > 0 ? fmt(item.duration) : '';
   state.instants.set(item.url, ref);
 
   paintInstantSaved(item.url, !!item.saved, !!item.saving);
@@ -1415,11 +1468,14 @@ function paintInstantSaved(url, saved, saving) {
 function onPreviewProgress(it) {
   if (!state.previewUrl) return;
   const ref = state.instants.get(state.previewUrl);
-  if (!ref || !it.duration) return;
-  const p = clamp(it.progress, 0, 1);
+  if (!ref) return;
+  const dur = Number(it.duration) || Number(ref.data?.duration) || 0;
+  const p = clamp(Number(it.progress) || 0, 0, 1);
   ref.fill.style.transform = `scaleX(${p})`;
-  const rem = Math.max(0, Math.ceil(it.duration * (1 - p)));
-  if (rem !== ref.rem) { ref.rem = rem; ref.time.textContent = fmt(rem); }
+  if (dur > 0) {
+    const rem = Math.max(0, Math.ceil(dur * (1 - p)));
+    if (rem !== ref.rem) { ref.rem = rem; ref.time.textContent = fmt(rem); }
+  }
 }
 
 function clearPreviewCard(url) {
@@ -1427,7 +1483,7 @@ function clearPreviewCard(url) {
   if (!ref) return;
   ref.el.classList.remove('playing', 'stopping');
   ref.fill.style.transform = 'scaleX(0)';
-  ref.time.textContent = '';
+  ref.time.textContent = (ref.data?.duration > 0 ? fmt(ref.data.duration) : '');
   ref.rem = null;
 }
 
@@ -1494,8 +1550,6 @@ $('#miHome').addEventListener('click', () => {
 });
 $('#miRefresh').addEventListener('click', (e) => {
   const b = e.currentTarget;
-  b.classList.remove('spin');
-  void b.offsetWidth;
   b.classList.add('spin');
   if (state.miLoading) return;
   if ($('#miSearch').value.trim()) requestSearch(); else requestInstantsHome();
@@ -1524,7 +1578,12 @@ function onInstants(m) {
     state.miLoading = !!m.loading;
     miSkeleton.hidden = !(state.miLoading && (m.reset || state.miUrls.length === 0));
     miMore.disabled = state.miLoading;
+    const refreshBtn = $('#miRefresh');
+    refreshBtn?.classList.toggle('spin', !!state.miLoading);
     if (m.loadingMore) miStatus.textContent = 'Loading more…';
+  } else {
+    const refreshBtn = $('#miRefresh');
+    if (!state.miLoading) refreshBtn?.classList.remove('spin');
   }
   if (m.items && m.items.length) {
     appendInstants(m.items);
@@ -1711,13 +1770,15 @@ host && host.addEventListener('message', (e) => {
   if (!m || !m.type) return;
   switch (m.type) {
     case 'state':
-      if (!state.dragging && volumeUnlocked('broadcast') && typeof m.volume === 'number') {
+      if (!state.dragging && typeof m.volume === 'number') {
         state.volume = clamp(m.volume, 0, 2);
         if (state.volume > 0) state.lastVolume = state.volume;
         state.muted = state.volume === 0;
         paintBroadcastVolume();
       }
       state.loopAll = !!m.loopAll;
+      if (typeof m.clickRestart === 'boolean') state.clickRestart = m.clickRestart;
+      if (typeof m.allowOverlap === 'boolean') state.allowOverlap = m.allowOverlap;
       if (m.board) { state.board = { ...state.board, ...m.board }; syncBoardUI(); }
       syncLoopAll();
       state.compact = !!m.compact;

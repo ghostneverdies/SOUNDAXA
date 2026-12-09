@@ -184,6 +184,8 @@ public partial class MainWindow : Window
             core.Settings.AreDevToolsEnabled = false;
 #endif
             core.SetVirtualHostNameToFolderMapping("app.local", Path.Combine(AppContext.BaseDirectory, "ui"), CoreWebView2HostResourceAccessKind.Allow);
+            Directory.CreateDirectory(LibraryAudio.AudioDirectory);
+            core.SetVirtualHostNameToFolderMapping("media.local", LibraryAudio.AudioDirectory, CoreWebView2HostResourceAccessKind.Allow);
             core.NavigationStarting += (_, args) =>
             {
                 if (!args.Uri.StartsWith("https://app.local/", StringComparison.OrdinalIgnoreCase) &&
@@ -343,6 +345,13 @@ public partial class MainWindow : Window
 
                 case "setMyinstantsCompact":
                     library.State.MyinstantsCompact = Flag(msg, "value");
+                    QueueSave();
+                    PushState();
+                    break;
+
+                case "settings.set":
+                    if (msg["clickRestart"] != null) library.State.ClickRestart = Flag(msg, "clickRestart");
+                    if (msg["allowOverlap"] != null) library.State.AllowOverlap = Flag(msg, "allowOverlap");
                     QueueSave();
                     PushState();
                     break;
@@ -512,6 +521,8 @@ public partial class MainWindow : Window
             loopAll = library.State.LoopAll,
             compact = library.State.Compact,
             myinstantsCompact = library.State.MyinstantsCompact,
+            clickRestart = library.State.ClickRestart,
+            allowOverlap = library.State.AllowOverlap,
             board = new { id = board.Id, name = board.Name, loop = board.Loop, count = board.Sounds.Count }
         });
     }
