@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -357,33 +356,37 @@ public partial class MainWindow : Window
                     break;
 
                 case "board.loop":
-                {
-                    var board = library.Offline;
-                    board.Loop = Flag(msg, "value");
-                    QueueSave();
-                    PushState();
-                    SendLibrary();
-                    break;
-                }
+                    {
+                        var board = library.Offline;
+                        board.Loop = Flag(msg, "value");
+                        QueueSave();
+                        PushState();
+                        SendLibrary();
+                        break;
+                    }
 
                 case "board.delete":
-                {
-                    var board = library.Offline;
-                    StopAllPlayback();
-                    foreach (var clip in board.Sounds.ToArray())
                     {
-                        try { library.RemoveSound(clip.Id); } catch { }
+                        var board = library.Offline;
+                        StopAllPlayback();
+                        foreach (var clip in board.Sounds.ToArray())
+                        {
+                            try { library.RemoveSound(clip.Id); } catch { }
+                        }
+                        board.Loop = false;
+                        QueueSave();
+                        PushState();
+                        SendLibrary();
+                        Toast("Soundboard cleared", "info");
+                        break;
                     }
-                    board.Loop = false;
-                    QueueSave();
-                    PushState();
-                    SendLibrary();
-                    Toast("Soundboard cleared", "info");
-                    break;
-                }
 
                 case "sound.update":
                     UpdateSound(msg);
+                    break;
+
+                case "sound.edit":
+                    EditSound(msg);
                     break;
 
                 case "sound.loop":
@@ -647,8 +650,12 @@ public partial class MainWindow : Window
         try
         {
             var playing = library.Playback().Any(p => p.Id == id);
-            if (playing && restart) library.Stop(id);
-            library.Toggle(id);
+            if (playing && restart)
+            {
+                library.Stop(id);
+                library.Toggle(id);
+            }
+            else library.Toggle(id);
             SamplePlayback();
         }
         catch (Exception ex) { Toast(ex.Message, "error"); }
@@ -681,6 +688,98 @@ public partial class MainWindow : Window
             Save();
             SendLibrary();
             Toast("Saved \u201c" + clip.Name + "\u201d");
+        }
+        catch (Exception ex) { Toast(ex.Message, "error"); }
+    }
+
+    private void EditSound(JObject msg)
+    {
+        if (!ready) return;
+        try
+        {
+            var id = Text(msg, "id");
+            var clip = library.Sound(id);
+            var mode = (Text(msg, "mode").Trim().ToLowerInvariant());
+            if (string.IsNullOrWhiteSpace(mode)) mode = "keep"; // keep | remove
+            var start = Math.Max(0d, Number(msg, "start", 0));
+            var end = Math.Max(0d, Number(msg, "end", 0));
+            if (end <= start) throw new InvalidOperationException("Select a valid time range.");
+
+            var src = Path.Combine(LibraryAudio.AudioDirectory, clip.File);
+            if (!File.Exists(src)) throw new FileNotFoundException("This audio file is missing. Remove this sound and import it again.");
+
+            library.Stop(id);
+            string destName = clip.File;
+            string destPath = src;
+            double newDuration = 0;
+
+            using (var reader = new NAudio.Wave.AudioFileReader(src))
+            {
+                var total = reader.TotalTime.TotalSeconds;
+                start = Math.Max(0, Math.Min(total, start));
+                end = Math.Max(start, Math.Min(total, end));
+                if (end - start < 0.05) throw new InvalidOperationException("Selection is too short.");
+
+                var outDir = LibraryAudio.AudioDirectory;
+                Directory.CreateDirectory(outDir);
+                var baseName = Path.GetFileNameWithoutExtension(string.IsNullOrWhiteSpace(clip.Name) ? "sound" : clip.Name);
+                foreach (var c in Path.GetInvalidFileNameChars()) baseName = baseName.Replace(c, '_');
+                baseName = baseName.Trim();
+                if (baseName.Length == 0) baseName = "sound";
+                if (baseName.Length > 60) baseName = baseName.Substring(0, 60).Trim();
+                destName = baseName + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".wav";
+                destPath = Path.Combine(outDir, destName);
+
+                void WriteRange(NAudio.Wave.WaveFileWriter writer, double from, double to)
+                {
+                    if (to <= from) return;
+                    reader.CurrentTime = TimeSpan.FromSeconds(from);
+                    var remaining = to - from;
+                    var buffer = new float[reader.WaveFormat.SampleRate * reader.WaveFormat.Channels];
+                    while (remaining > 0.0001)
+                    {
+                        var wanted = (int)Math.Min(buffer.Length, Math.Ceiling(remaining * reader.WaveFormat.SampleRate) * reader.WaveFormat.Channels);
+                        if (wanted <= 0) break;
+                        int read = reader.Read(buffer, 0, wanted);
+                        if (read <= 0) break;
+                        writer.WriteSamples(buffer, 0, read);
+                        remaining -= (double)read / reader.WaveFormat.SampleRate / reader.WaveFormat.Channels;
+                    }
+                }
+
+                using (var writer = new NAudio.Wave.WaveFileWriter(destPath, reader.WaveFormat))
+                {
+                    if (mode == "remove")
+                    {
+                        if (start > 0.01) WriteRange(writer, 0, start);
+                        if (end < total - 0.01) WriteRange(writer, end, total);
+                    }
+                    else
+                    {
+                        WriteRange(writer, start, end);
+                    }
+                    newDuration = writer.TotalTime.TotalSeconds;
+                }
+
+                if (newDuration < 0.05)
+                {
+                    try { File.Delete(destPath); } catch { }
+                    throw new InvalidOperationException("The result would be empty.");
+                }
+            }
+
+            var oldFile = clip.File;
+            clip.File = destName;
+            clip.Duration = newDuration;
+            var oldStillUsed = library.State.Boards.Any(b => b.Sounds.Any(c => c != clip && string.Equals(c.File, oldFile, StringComparison.OrdinalIgnoreCase)));
+            if (!oldStillUsed && !string.Equals(oldFile, destName, StringComparison.OrdinalIgnoreCase))
+            {
+                try { File.Delete(src); } catch { }
+            }
+
+            Save();
+            SendLibrary();
+            Toast("Saved edited sound.");
         }
         catch (Exception ex) { Toast(ex.Message, "error"); }
     }
@@ -1769,13 +1868,20 @@ public class ContentDialog
         if (!string.IsNullOrEmpty(Title))
             contentArea.Children.Add(new TextBlock
             {
-                Text = Title, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White,
-                Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap
+                Text = Title,
+                FontSize = 20,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Brushes.White,
+                Margin = new Thickness(0, 0, 0, 12),
+                TextWrapping = TextWrapping.Wrap
             });
         if (Content is string text)
             contentArea.Children.Add(new TextBlock
             {
-                Text = text, FontSize = 14, Foreground = new SolidColorBrush(Color.FromRgb(220, 220, 220)), TextWrapping = TextWrapping.Wrap
+                Text = text,
+                FontSize = 14,
+                Foreground = new SolidColorBrush(Color.FromRgb(220, 220, 220)),
+                TextWrapping = TextWrapping.Wrap
             });
         else if (Content is UIElement element)
             contentArea.Children.Add(element);
@@ -1885,7 +1991,7 @@ public class ContentDialog
         btn.Template = template;
 
         void Tint(Color to, int ms) => brush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(to, TimeSpan.FromMilliseconds(ms)));
-        void Squash(double to, int ms) 
+        void Squash(double to, int ms)
         {
             var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
             scale.BeginAnimation(ScaleTransform.ScaleXProperty, a);
