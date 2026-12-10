@@ -38,7 +38,7 @@ SOUNDAXA is a desktop soundboard for Windows built by GHO5T. It combines a local
 ## Features
 
 - **Local sound library** — import sounds, search, play/stop, per-sound volume, loop, hotkeys, and quick right-click sound settings.
-- **Sound editor** — trim library sounds with a waveform editor (keep or remove a selected range).
+- **Sound editor** - trim library sounds with a waveform timeline (split, delete selection, undo, then save).
 - **Myinstants integration** — browse, search, preview, and save Myinstants sounds into the local library.
 - **YouTube tab** — embedded WebView2 YouTube view with playback routed through the app's audio path.
 - **Audio routing** — native `soundaxa_router.dll` handles broadcast output, listening output, microphone routing, and noise/echo processing options.
