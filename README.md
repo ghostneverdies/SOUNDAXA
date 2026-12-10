@@ -58,6 +58,16 @@ SOUNDAXA is a desktop soundboard for Windows built by GHO5T. It combines a local
 - [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (for the YouTube tab)
 - [VB-CABLE](https://vb-audio.com/Cable/) (for virtual broadcast output)
 
+## Usage (Discord / voice chat)
+
+1. Install VB-CABLE and start SOUNDAXA.
+2. In SOUNDAXA **Settings**, pick your normal microphone and output devices.
+3. In Discord, go to **User Settings → Voice & Video**.
+4. Set **Input Device** to **CABLE Output (VB-Audio Virtual Cable)**.
+5. Keep **Output Device** as your normal headphones/speakers.
+
+Discord will hear the SOUNDAXA mix sent to VB-CABLE (local sounds, and mic/YouTube if enabled in your routing settings).
+
 ## Build
 
 ### Prerequisites
