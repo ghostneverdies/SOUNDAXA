@@ -25,13 +25,16 @@
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Management" />
-    <PackageReference Include="WPF-UI" Version="4.3.0" />
-    <PackageReference Include="WPF-UI.Tray" Version="4.3.0" />
+    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
     <Compile Remove=".verification\**;.gain-check\**" />
     <Resource Include="Assets\SOUNDAXA.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="ui\**\*" CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="BuildNativeRouter" BeforeTargets="PrepareForBuild"
     Condition="'$(DesignTimeBuild)' != 'true'">

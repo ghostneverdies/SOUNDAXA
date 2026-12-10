@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -9,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -20,6 +22,17 @@ using Newtonsoft.Json.Serialization;
 
 namespace SOUNDAXA;
 
+internal sealed class ProgressScaleConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var number = value is double d ? d : 0;
+        if (double.IsNaN(number) || double.IsInfinity(number)) return 0d;
+        return Math.Max(0d, Math.Min(1d, number));
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
 
 internal sealed class SmoothScroll
 {
@@ -110,6 +123,8 @@ public sealed class LibraryState
     public bool Compact { get; set; } = true;
     public bool MyinstantsCompact { get; set; }
     public bool LoopAll { get; set; }
+    public bool ClickRestart { get; set; }
+    public bool AllowOverlap { get; set; }
     public RoutingSettings Audio { get; set; } = new();
 }
 
@@ -117,6 +132,7 @@ public sealed class Board
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "";
+    public bool Loop { get; set; }
     public List<Clip> Sounds { get; set; } = new();
 }
 
@@ -129,6 +145,7 @@ public sealed class Clip
     public double Duration { get; set; }
     public float Volume { get; set; } = 1;
     public bool Loop { get; set; }
+    public string Hotkey { get; set; } = "";
 }
 
 public sealed class PlaybackPosition
@@ -175,7 +192,7 @@ public sealed class SoundPad : INotifyPropertyChanged
     public double Progress
     {
         get => progress;
-        private set { if (Math.Abs(progress - value) < 0.00001) return; progress = value; Changed(nameof(Progress)); }
+        private set { if (Math.Abs(progress - value) < 0.0000001) return; progress = value; Changed(nameof(Progress)); }
     }
 
     public SoundPad(Clip clip, Board board, int colorIndex, int index, bool compact, bool loopAll)
@@ -299,7 +316,7 @@ internal sealed class LibraryIndex
 public sealed class LibraryAudio : IDisposable
 {
     public static string DataDirectory { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SOUNDAXA");
-    private static string AudioDirectory => Path.Combine(DataDirectory, "Audio");
+    internal static string AudioDirectory => Path.Combine(DataDirectory, "Audio");
     private static string StatePath => Path.Combine(DataDirectory, "library.json");
     private static readonly JsonSerializerSettings Json = new() { ContractResolver = new CamelCasePropertyNamesContractResolver(), Formatting = Formatting.Indented };
     private readonly Dictionary<string, Voice> voices = new();
@@ -338,6 +355,7 @@ public sealed class LibraryAudio : IDisposable
         offline.Sounds = State.Boards.SelectMany(b => b.Sounds).ToList();
         offline.Name = "Offline library"; State.Boards = new List<Board> { offline }; State.SelectedBoard = offline.Id;
         loaded = true;
+        EnsureDefaultHotkeys();
         Index.Load(); Index.Sync(offline.Sounds);
         if (migrate) Save();
     }
@@ -354,7 +372,8 @@ public sealed class LibraryAudio : IDisposable
             foreach (var clip in board.Sounds)
             {
                 if (clip is null || !Guid.TryParse(clip.Id, out _) || !ids.Add(clip.Id) || string.IsNullOrWhiteSpace(clip.Name) || string.IsNullOrWhiteSpace(clip.File) || Path.GetFileName(clip.File) != clip.File || clip.File.Contains(":") || !Finite(clip.Volume) || double.IsNaN(clip.Duration) || double.IsInfinity(clip.Duration) || clip.Duration < 0) throw new InvalidDataException("Invalid sound.");
-                clip.Volume = Clamp(clip.Volume, 0, 1);
+                clip.Volume = Clamp(clip.Volume, 0, 2);
+                clip.Hotkey = NormalizeHotkey(clip.Hotkey);
             }
         }
         return state;
@@ -409,6 +428,84 @@ public sealed class LibraryAudio : IDisposable
         finally { try { StopAll(); } finally { libraryLock?.Dispose(); } }
     }
 
+    public static string NormalizeHotkey(string? value)
+    {
+        var raw = (value ?? string.Empty).Trim();
+        if (raw.Length == 0) return string.Empty;
+
+        var mods = new List<string>();
+        var rest = raw;
+        bool matched;
+        do
+        {
+            matched = false;
+            foreach (var kv in new[] {
+                new KeyValuePair<string,string>("CTRL+", "Ctrl"),
+                new KeyValuePair<string,string>("CONTROL+", "Ctrl"),
+                new KeyValuePair<string,string>("ALT+", "Alt"),
+                new KeyValuePair<string,string>("SHIFT+", "Shift"),
+                new KeyValuePair<string,string>("WIN+", "Win"),
+                new KeyValuePair<string,string>("META+", "Win"),
+                new KeyValuePair<string,string>("CMD+", "Win"),
+                new KeyValuePair<string,string>("SUPER+", "Win"),
+            })
+            {
+                if (rest.Length > kv.Key.Length && rest.StartsWith(kv.Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!mods.Contains(kv.Value)) mods.Add(kv.Value);
+                    rest = rest.Substring(kv.Key.Length);
+                    matched = true;
+                    break;
+                }
+            }
+        } while (matched);
+
+        var main = NormalizeHotkeyMain(rest);
+        if (main.Length == 0)
+        {
+            // Fallback for malformed "+" splitting edge cases (e.g. Num+)
+            if (rest.EndsWith("+", StringComparison.Ordinal))
+            {
+                var m2 = NormalizeHotkeyMain(rest);
+                if (m2.Length > 0) main = m2;
+            }
+        }
+        if (main.Length == 0) return string.Empty;
+
+        var order = new[] { "Ctrl", "Alt", "Shift", "Win" };
+        mods = mods.OrderBy(m => Array.IndexOf(order, m)).ToList();
+        var combo = mods.Concat(new[] { main }).ToList();
+        if (combo.Count > 3) combo = combo.Take(3).ToList();
+        if (!combo.Any(x => !order.Contains(x))) return string.Empty;
+        return string.Join("+", combo);
+    }
+
+    private static string NormalizeHotkeyMain(string value)
+    {
+        var t = (value ?? string.Empty).Trim();
+        if (t.Length == 0) return string.Empty;
+        var up = t.ToUpperInvariant();
+        if (up.Length == 1 && ((up[0] >= 'A' && up[0] <= 'Z') || (up[0] >= '0' && up[0] <= '9'))) return up;
+        if (Regex.IsMatch(up, "^NUM[0-9]$")) return "Num" + up.Substring(3);
+        if (up == "NUMADD" || up == "NUM+" ) return "Num+";
+        if (up == "NUMSUBTRACT" || up == "NUM-" ) return "Num-";
+        if (up == "NUMMULTIPLY" || up == "NUM*" ) return "Num*";
+        if (up == "NUMDIVIDE" || up == "NUM/" ) return "Num/";
+        if (up == "NUMDECIMAL" || up == "NUM." ) return "Num.";
+        if (up == "NUMENTER") return "NumEnter";
+        if (Regex.IsMatch(up, "^F([1-9]|1[0-9]|2[0-4])$")) return up;
+        var named = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SPACE"] = "Space", ["UP"] = "Up", ["DOWN"] = "Down", ["LEFT"] = "Left", ["RIGHT"] = "Right",
+            ["HOME"] = "Home", ["END"] = "End", ["PAGEUP"] = "PageUp", ["PAGEDOWN"] = "PageDown",
+            ["INSERT"] = "Insert", ["DELETE"] = "Delete", ["BACKSPACE"] = "Backspace", ["PAUSE"] = "Pause",
+            ["SCROLLLOCK"] = "ScrollLock", ["PRINTSCREEN"] = "PrintScreen", ["MENU"] = "Menu",
+        };
+        if (named.TryGetValue(up, out var name)) return name;
+        if (t.Length == 1) return t; // symbol/punctuation
+        return string.Empty;
+    }
+
     public static float Clamp(float value, float minimum, float maximum) => Math.Max(minimum, Math.Min(maximum, value));
     private static double Clamp(double value, double minimum, double maximum) => Math.Max(minimum, Math.Min(maximum, value));
     private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -416,7 +513,11 @@ public sealed class LibraryAudio : IDisposable
     public void Toggle(string id)
     {
         if (disposed) return;
-        if (voices.ContainsKey(id)) { Stop(id); return; }
+        if (voices.ContainsKey(id))
+        {
+            if (!State.ClickRestart) { Stop(id); return; }
+            Stop(id);
+        }
         var clip = id == preview.Id ? preview : Sound(id);
         var path = id == preview.Id ? clip.File : Path.Combine(AudioDirectory, clip.File);
         if (!File.Exists(path)) throw new FileNotFoundException("This audio file is missing. Remove this sound and import it again.");
@@ -427,7 +528,7 @@ public sealed class LibraryAudio : IDisposable
             reader = new AudioFileReader(path) { Volume = clip.Volume };
             output = new RoutedOutput();
             var voice = new Voice(reader, output, clip);
-            output.Init(new AudioEnvelope(new LoopStream(reader, () => clip.Id != preview.Id && (State.LoopAll || clip.Loop)).ToSampleProvider()));
+            output.Init(new AudioEnvelope(new LoopStream(reader, () => clip.Id != preview.Id && (State.LoopAll || clip.Loop || State.Boards.Any(b => b.Loop && b.Sounds.Any(c => c.Id == clip.Id)))).ToSampleProvider()));
             output.PlaybackStopped += (_, args) => dispatcher.BeginInvoke(new Action(() =>
             {
                 var wasActive = voices.TryGetValue(id, out var current) && ReferenceEquals(current, voice);
@@ -435,9 +536,9 @@ public sealed class LibraryAudio : IDisposable
                 voice.Dispose();
                 if (!disposed && wasActive && args.Exception is { } error) PlaybackError?.Invoke("Playback failed: " + error.Message);
             }));
-            if (id != preview.Id)
-                foreach (var playingId in voices.Keys.Where(key => key != preview.Id).ToArray()) Stop(playingId);
-            voices.Add(id, voice);
+            if (id != preview.Id && !State.AllowOverlap)
+                foreach (var playingId in voices.Keys.Where(key => key != preview.Id && key != id).ToArray()) Stop(playingId);
+            voices[id] = voice;
             output.Play();
         }
         catch
@@ -463,6 +564,26 @@ public sealed class LibraryAudio : IDisposable
         foreach (var pair in voices) pair.Value.Reader.Volume = pair.Value.Clip.Volume;
     }
 
+    public void EnsureDefaultHotkeys()
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var clip in Offline.Sounds)
+        {
+            clip.Hotkey = NormalizeHotkey(clip.Hotkey);
+            if (clip.Hotkey.Length > 0) used.Add(clip.Hotkey);
+        }
+        var defaults = new[] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" };
+        for (var i = 0; i < Math.Min(10, Offline.Sounds.Count); i++)
+        {
+            var clip = Offline.Sounds[i];
+            if (clip.Hotkey.Length > 0) continue;
+            var key = defaults[i];
+            if (used.Contains(key)) continue;
+            clip.Hotkey = key;
+            used.Add(key);
+        }
+    }
+
     public PlaybackPosition[] Playback() => voices.Select(pair =>
     {
         var voice = pair.Value;
@@ -476,7 +597,7 @@ public sealed class LibraryAudio : IDisposable
             Id = pair.Key,
             Progress = duration > 0 ? Clamp(position / duration, 0, 1) : 0,
             Duration = duration,
-            Loop = voice.Clip.Id != preview.Id && (State.LoopAll || voice.Clip.Loop)
+            Loop = voice.Clip.Id != preview.Id && (State.LoopAll || voice.Clip.Loop || State.Boards.Any(b => b.Loop && b.Sounds.Any(c => c.Id == voice.Clip.Id)))
         };
     }).ToArray();
 

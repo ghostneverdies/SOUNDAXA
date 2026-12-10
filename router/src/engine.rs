@@ -323,6 +323,12 @@ pub(crate) fn run(
         }
         mic_active = current.mic_enabled;
         let mut peak = mixer.mix(&sound, &mic, current, &mut broadcast, &mut monitor);
+        for frame in web_buf.iter() {
+            let level = crate::mixer::clean(frame[0])
+                .abs()
+                .max(crate::mixer::clean(frame[1]).abs());
+            peak[1] = peak[1].max(level);
+        }
         let web_gain = current.broadcast;
         if web_gain > 0. {
             for i in 0..FRAMES {
@@ -331,11 +337,11 @@ pub(crate) fn run(
                 if w0 == 0. && w1 == 0. {
                     continue;
                 }
-                broadcast[i][0] = crate::mixer::clean(broadcast[i][0] + w0).clamp(-1., 1.);
-                broadcast[i][1] = crate::mixer::clean(broadcast[i][1] + w1).clamp(-1., 1.);
-                peak[0] = peak[0]
-                    .max(broadcast[i][0].abs())
-                    .max(broadcast[i][1].abs());
+                let out0 = crate::mixer::clean(broadcast[i][0] + w0);
+                let out1 = crate::mixer::clean(broadcast[i][1] + w1);
+                broadcast[i][0] = out0.clamp(-1., 1.);
+                broadcast[i][1] = out1.clamp(-1., 1.);
+                peak[0] = peak[0].max(out0.abs()).max(out1.abs());
             }
         }
         {
@@ -360,8 +366,13 @@ pub(crate) fn run(
                 );
             }
         }
-        *peaks.lock().unwrap_or_else(|e| e.into_inner()) =
-            [peak[0], peak[1], peak[2], reference_peak, input_peak];
+        {
+            let mut held = peaks.lock().unwrap_or_else(|e| e.into_inner());
+            let latest = [peak[0], peak[1], peak[2], reference_peak, input_peak];
+            for (held, latest) in held.iter_mut().zip(latest) {
+                *held = held.max(latest);
+            }
+        }
         for (queue, data) in [
             (&streams.broadcast_queue, &broadcast),
             (&streams.monitor_queue, &monitor),
