@@ -389,6 +389,10 @@ public partial class MainWindow : Window
                     EditSound(msg);
                     break;
 
+                case "sound.preview":
+                    PreviewSound(msg);
+                    break;
+
                 case "sound.loop":
                     {
                         var clip = library.Sound(Text(msg, "id"));
@@ -692,6 +696,30 @@ public partial class MainWindow : Window
         catch (Exception ex) { Toast(ex.Message, "error"); }
     }
 
+    // Makes a temporary 16-bit WAV copy of a sound so the editor can decode any format the app can play.
+    private void PreviewSound(JObject msg)
+    {
+        var id = Text(msg, "id");
+        try
+        {
+            var clip = library.Sound(id);
+            var src = Path.Combine(LibraryAudio.AudioDirectory, clip.File);
+            if (!File.Exists(src)) throw new FileNotFoundException("This audio file is missing.");
+            var dir = Path.Combine(LibraryAudio.AudioDirectory, ".preview");
+            Directory.CreateDirectory(dir);
+            var name = new string(id.Where(char.IsLetterOrDigit).ToArray());
+            if (name.Length == 0) name = "sound";
+            var dest = Path.Combine(dir, name + ".wav");
+            using (var reader = new NAudio.Wave.AudioFileReader(src))
+                NAudio.Wave.WaveFileWriter.CreateWaveFile16(dest, reader);
+            Post(new { type = "sound.preview", id, ok = true, file = ".preview/" + name + ".wav" });
+        }
+        catch (Exception ex)
+        {
+            Post(new { type = "sound.preview", id, ok = false, error = ex.Message });
+        }
+    }
+
     private void EditSound(JObject msg)
     {
         if (!ready) return;
@@ -699,11 +727,6 @@ public partial class MainWindow : Window
         {
             var id = Text(msg, "id");
             var clip = library.Sound(id);
-            var mode = (Text(msg, "mode").Trim().ToLowerInvariant());
-            if (string.IsNullOrWhiteSpace(mode)) mode = "keep"; // keep | remove
-            var start = Math.Max(0d, Number(msg, "start", 0));
-            var end = Math.Max(0d, Number(msg, "end", 0));
-            if (end <= start) throw new InvalidOperationException("Select a valid time range.");
 
             var src = Path.Combine(LibraryAudio.AudioDirectory, clip.File);
             if (!File.Exists(src)) throw new FileNotFoundException("This audio file is missing. Remove this sound and import it again.");
@@ -716,9 +739,34 @@ public partial class MainWindow : Window
             using (var reader = new NAudio.Wave.AudioFileReader(src))
             {
                 var total = reader.TotalTime.TotalSeconds;
-                start = Math.Max(0, Math.Min(total, start));
-                end = Math.Max(start, Math.Min(total, end));
-                if (end - start < 0.05) throw new InvalidOperationException("Selection is too short.");
+
+                // The editor sends the clips to keep, in order: [[start, end], ...] in seconds of the original file.
+                var ranges = new List<(double From, double To)>();
+                if (msg["segments"] is JArray segs)
+                {
+                    foreach (var item in segs)
+                    {
+                        if (item is not JArray pair || pair.Count < 2) continue;
+                        var a = Math.Max(0d, Math.Min(total, (double)pair[0]));
+                        var b = Math.Max(0d, Math.Min(total, (double)pair[1]));
+                        if (b - a < 0.01) continue;
+                        if (ranges.Count > 0 && Math.Abs(ranges[ranges.Count - 1].To - a) < 0.001) ranges[ranges.Count - 1] = (ranges[ranges.Count - 1].From, b);
+                        else ranges.Add((a, b));
+                    }
+                }
+                else
+                {
+                    var mode = Text(msg, "mode").Trim().ToLowerInvariant();
+                    var start = Math.Max(0d, Math.Min(total, Number(msg, "start", 0)));
+                    var end = Math.Max(start, Math.Min(total, Number(msg, "end", 0)));
+                    if (mode == "remove")
+                    {
+                        if (start > 0.01) ranges.Add((0, start));
+                        if (end < total - 0.01) ranges.Add((end, total));
+                    }
+                    else if (end - start >= 0.01) ranges.Add((start, end));
+                }
+                if (ranges.Count == 0) throw new InvalidOperationException("Nothing is left to save.");
 
                 var outDir = LibraryAudio.AudioDirectory;
                 Directory.CreateDirectory(outDir);
@@ -749,15 +797,7 @@ public partial class MainWindow : Window
 
                 using (var writer = new NAudio.Wave.WaveFileWriter(destPath, reader.WaveFormat))
                 {
-                    if (mode == "remove")
-                    {
-                        if (start > 0.01) WriteRange(writer, 0, start);
-                        if (end < total - 0.01) WriteRange(writer, end, total);
-                    }
-                    else
-                    {
-                        WriteRange(writer, start, end);
-                    }
+                    foreach (var r in ranges) WriteRange(writer, r.From, r.To);
                     newDuration = writer.TotalTime.TotalSeconds;
                 }
 
