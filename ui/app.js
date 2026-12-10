@@ -1201,26 +1201,168 @@ function openSoundSettings(id) {
   hotkeyInner.append(hotkeyVal, hotkeyHint);
   hotkey.append(hotkeyInner);
   let hotkeyDraft = d.hotkey || '';
-  const setHotkeyDraft = (v, recording = false) => {
+
+  const HOTKEY_MODS = { Control: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: 'Win' };
+  const HOTKEY_MOD_ORDER = ['Ctrl', 'Alt', 'Shift', 'Win'];
+  const HOTKEY_PROTECTED = new Set(['Escape', 'Tab', 'Enter', 'CapsLock']);
+  function hotkeyToken(e) {
+    const code = e.code || '';
+    const key = e.key || '';
+    if (HOTKEY_MODS[key]) return HOTKEY_MODS[key];
+    if (/^Numpad[0-9]$/.test(code)) return 'Num' + code.slice(-1);
+    if (code === 'NumpadAdd') return 'Num+';
+    if (code === 'NumpadSubtract') return 'Num-';
+    if (code === 'NumpadMultiply') return 'Num*';
+    if (code === 'NumpadDivide') return 'Num/';
+    if (code === 'NumpadDecimal') return 'Num.';
+    if (code === 'NumpadEnter') return 'NumEnter';
+    if (/^F([1-9]|1[0-9]|2[0-4])$/.test(key)) return key.toUpperCase();
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (key === ' ') return 'Space';
+    if (key.length === 1 && /[a-zA-Z0-9]/.test(key)) return key.toUpperCase();
+    if (key.length === 1 && /[!@#$%^&*()_+\-=\[\]{};:'",.<>/?\\|`~]/.test(key)) return key;
+    const named = { ArrowUp:'Up', ArrowDown:'Down', ArrowLeft:'Left', ArrowRight:'Right', Home:'Home', End:'End', PageUp:'PageUp', PageDown:'PageDown', Insert:'Insert', Delete:'Delete', Backspace:'Backspace', Pause:'Pause', ScrollLock:'ScrollLock', PrintScreen:'PrintScreen', ContextMenu:'Menu' };
+    return named[key] || '';
+  }
+  function normalizeHotkeyText(text) {
+    let rest = String(text || '').trim();
+    if (!rest) return '';
+    const mods = [];
+    let matched = true;
+    while (matched) {
+      matched = false;
+      for (const [prefix, mod] of [['CTRL+','Ctrl'],['CONTROL+','Ctrl'],['ALT+','Alt'],['SHIFT+','Shift'],['WIN+','Win'],['META+','Win'],['CMD+','Win'],['SUPER+','Win']]) {
+        if (rest.length > prefix.length && rest.toUpperCase().startsWith(prefix)) {
+          if (!mods.includes(mod)) mods.push(mod);
+          rest = rest.slice(prefix.length);
+          matched = true;
+          break;
+        }
+      }
+    }
+    const up = rest.toUpperCase();
+    let main = '';
+    if (/^NUM[0-9]$/.test(up)) main = 'Num' + up.slice(3);
+    else if (up === 'NUMADD' || up === 'NUM+') main = 'Num+';
+    else if (up === 'NUMSUBTRACT' || up === 'NUM-') main = 'Num-';
+    else if (up === 'NUMMULTIPLY' || up === 'NUM*') main = 'Num*';
+    else if (up === 'NUMDIVIDE' || up === 'NUM/') main = 'Num/';
+    else if (up === 'NUMDECIMAL' || up === 'NUM.') main = 'Num.';
+    else if (up === 'NUMENTER') main = 'NumEnter';
+    else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(up)) main = up;
+    else if (/^[A-Z0-9]$/.test(up)) main = up;
+    else if (rest === ' ') main = 'Space';
+    else if (rest.length === 1) main = rest;
+    else {
+      const named = { SPACE:'Space',UP:'Up',DOWN:'Down',LEFT:'Left',RIGHT:'Right',HOME:'Home',END:'End',PAGEUP:'PageUp',PAGEDOWN:'PageDown',INSERT:'Insert',DELETE:'Delete',BACKSPACE:'Backspace',PAUSE:'Pause',SCROLLLOCK:'ScrollLock',PRINTSCREEN:'PrintScreen',MENU:'Menu' };
+      main = named[up] || '';
+    }
+    mods.sort((a,b) => HOTKEY_MOD_ORDER.indexOf(a) - HOTKEY_MOD_ORDER.indexOf(b));
+    if (!main) return '';
+    return [...mods, main].join('+');
+  }
+  function displayHotkey(text) { return normalizeHotkeyText(text) || String(text || ''); }
+
+  const setHotkeyDraft = (v, recording = false, msg = '') => {
     hotkeyDraft = v || '';
-    hotkeyVal.textContent = hotkeyDraft || (recording ? 'Press a key...' : 'Unbound');
-    hotkeyHint.textContent = recording ? 'Press 0-9 / A-Z, Backspace to clear, Esc to cancel' : (hotkeyDraft ? 'Click to change' : 'Click to record');
+    hotkeyVal.textContent = hotkeyDraft || (recording ? 'Press keys...' : 'Unbound');
+    hotkeyHint.textContent = recording ? (msg || 'Press up to 3 keys. Release to save. Backspace clears, Esc cancels.') : (hotkeyDraft ? 'Click to change' : 'Click to record');
     hotkey.classList.toggle('recording', recording);
     hotkey.classList.toggle('bound', !!hotkeyDraft && !recording);
   };
-  setHotkeyDraft(hotkeyDraft, false);
+  setHotkeyDraft(displayHotkey(hotkeyDraft), false);
   hotkey.addEventListener('click', () => {
-    if (state.hotkeyRecording === hotkey) { state.hotkeyRecording = null; setHotkeyDraft(hotkeyDraft, false); return; }
+    if (state.hotkeyRecording && state.hotkeyRecording.__hkStop) { state.hotkeyRecording.__hkStop(displayHotkey(hotkeyDraft)); }
+    if (state.hotkeyRecording === hotkey) return;
     state.hotkeyRecording = hotkey;
-    setHotkeyDraft(hotkeyDraft, true);
+    setHotkeyDraft(displayHotkey(hotkeyDraft), true);
+    const pressed = new Set();
+    let candidate = [];
+    let committed = false;
+    const finish = (value) => {
+      if (committed) return;
+      committed = true;
+      if (state.hotkeyRecording === hotkey) state.hotkeyRecording = null;
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      hotkey.__hkStop = null;
+      setHotkeyDraft(value, false);
+    };
+    hotkey.__hkStop = (v) => finish(v);
+    const updateCandidate = () => {
+      const mods = HOTKEY_MOD_ORDER.filter(m => pressed.has(m));
+      const main = [...pressed].find(k => !HOTKEY_MOD_ORDER.includes(k)) || '';
+      candidate = main ? [...mods, main].slice(0, 3) : mods.slice(0, 3);
+      if (candidate.length) hotkeyVal.textContent = candidate.join('+');
+    };
     const onKey = (e) => {
-      if (state.hotkeyRecording !== hotkey) { window.removeEventListener('keydown', onKey, true); return; }
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); state.hotkeyRecording = null; window.removeEventListener('keydown', onKey, true); setHotkeyDraft(d.hotkey || '', false); return; }
-      if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); e.stopPropagation(); state.hotkeyRecording = null; window.removeEventListener('keydown', onKey, true); setHotkeyDraft('', false); return; }
-      const k = e.key.length === 1 ? e.key.toUpperCase() : '';
-      if (/^[0-9A-Z]$/.test(k)) { e.preventDefault(); e.stopPropagation(); state.hotkeyRecording = null; window.removeEventListener('keydown', onKey, true); setHotkeyDraft(k, false); }
+      if (state.hotkeyRecording !== hotkey || committed) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      if (e.key === 'Escape') { finish(displayHotkey(d.hotkey || '')); return; }
+      if (e.key === 'Backspace' || e.key === 'Delete') { finish(''); return; }
+      const token = hotkeyToken(e);
+      if (!token) return;
+      const isMod = HOTKEY_MOD_ORDER.includes(token);
+      const hasMod = e.ctrlKey || e.altKey || e.shiftKey || e.metaKey;
+      if (HOTKEY_PROTECTED.has(e.key)) {
+        hotkeyHint.textContent = 'That key cannot be used as a hotkey.';
+        return;
+      }
+      if (!isMod && !hasMod && ['Space', 'M', '/'].includes(token)) {
+        hotkeyHint.textContent = 'That key is reserved by an app shortcut. Use a combo (e.g. Ctrl+' + token + ').';
+        return;
+      }
+      // Max 3 keys total. If a new non-modifier arrives, replace previous non-modifier.
+      if (!isMod) {
+        for (const k of [...pressed]) if (!HOTKEY_MOD_ORDER.includes(k)) pressed.delete(k);
+      }
+      if (pressed.size >= 3 && !pressed.has(token)) {
+        hotkeyHint.textContent = 'Use up to 3 keys. Release to save.';
+        return;
+      }
+      pressed.add(token);
+      // keep only up to 2 modifiers + 1 main key
+      const mods = HOTKEY_MOD_ORDER.filter(m => pressed.has(m));
+      const mains = [...pressed].filter(k => !HOTKEY_MOD_ORDER.includes(k));
+      const trimmed = [...mods.slice(0, 2), ...mains.slice(0, 1)].slice(0, 3);
+      pressed.clear(); trimmed.forEach(k => pressed.add(k));
+      updateCandidate();
+      hotkeyHint.textContent = candidate.length >= 2 ? 'Release to save (max 3 keys).' : 'Press up to 3 keys. Release to save.';
+    };
+    const onKeyUp = (e) => {
+      if (state.hotkeyRecording !== hotkey || committed) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const token = hotkeyToken(e);
+      if (token) pressed.delete(token);
+      // Commit once user releases keys and we have a valid combo with a main key.
+      const mods = HOTKEY_MOD_ORDER.filter(m => candidate.includes(m));
+      const main = candidate.find(k => !HOTKEY_MOD_ORDER.includes(k));
+      const hasPressed = [...pressed].length > 0;
+      if (!hasPressed && main) {
+        const dup = state.sounds.find(s => s.id !== d.id && normalizeHotkeyText(s.hotkey || '') === normalizeHotkeyText(candidate.join('+')));
+        if (dup) {
+          committed = true;
+          state.hotkeyRecording = null;
+          window.removeEventListener('keydown', onKey, true);
+          window.removeEventListener('keyup', onKeyUp, true);
+          setHotkeyDraft(displayHotkey(d.hotkey || ''), false);
+          error.textContent = `Hotkey already used by "${dup.name}".`;
+          return;
+        }
+        finish(normalizeHotkeyText(candidate.join('+')));
+      } else if (!hasPressed && !main && candidate.length) {
+        // modifier-only is not allowed
+        hotkeyHint.textContent = 'Add a non-modifier key (letter, number, numpad, F-key).';
+        candidate = [];
+        hotkeyVal.textContent = 'Press keys...';
+      }
     };
     window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKeyUp, true);
   });
 
   const error = el('div', 'error-text');
@@ -1263,6 +1405,8 @@ function openSoundSettings(id) {
   save.addEventListener('click', () => {
     const value = name.value.trim();
     if (!value) { error.textContent = 'Enter a name for this sound.'; name.focus(); return; }
+    const dup = (hotkeyDraft || '') ? state.sounds.find(s => s.id !== id && String(s.hotkey || '').toUpperCase() === String(hotkeyDraft || '').toUpperCase()) : null;
+    if (dup) { error.textContent = `Hotkey already used by "${dup.name}".`; return; }
     post({
       type: 'sound.update',
       id,
@@ -2151,19 +2295,45 @@ addEventListener('keydown', (e) => {
     return;
   }
 
-  if (typing || e.ctrlKey || e.altKey || e.metaKey || state.hotkeyRecording) return;
+  if (typing || state.hotkeyRecording) return;
 
-  if (e.key === '/') {
+  if (e.key === '/' && !e.ctrlKey && !e.altKey && !e.metaKey) {
     e.preventDefault();
     if (state.tab === 'myinstants') { $('#miSearch').focus(); $('#miSearch').select(); }
     else if (state.tab === 'sounds') { search.focus(); search.select(); }
+    return;
   }
-  else if (e.key.toLowerCase() === 'm') { state.muted = !state.muted; if (!state.muted && state.volume === 0) state.volume = state.lastVolume || 1; paintBroadcastVolume(); sendBroadcastVolume(); }
-  else if (e.key === ' ' && !(t instanceof HTMLButtonElement)) { e.preventDefault(); stopAll(); }
-  else if (/^[0-9a-zA-Z]$/.test(e.key) && state.tab === 'sounds') {
-    const key = e.key.toUpperCase();
-    const sound = state.sounds.find(s => (s.hotkey || '').toUpperCase() === key);
+  if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.altKey && !e.metaKey) { state.muted = !state.muted; if (!state.muted && state.volume === 0) state.volume = state.lastVolume || 1; paintBroadcastVolume(); sendBroadcastVolume(); return; }
+  if (e.key === ' ' && !(t instanceof HTMLButtonElement) && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); stopAll(); return; }
+
+  if (state.tab === 'sounds') {
+    const mods = [];
+    if (e.ctrlKey) mods.push('Ctrl');
+    if (e.altKey) mods.push('Alt');
+    if (e.shiftKey) mods.push('Shift');
+    if (e.metaKey) mods.push('Win');
+    const code = e.code || '';
+    const key = e.key || '';
+    const named = { ArrowUp:'Up', ArrowDown:'Down', ArrowLeft:'Left', ArrowRight:'Right', Home:'Home', End:'End', PageUp:'PageUp', PageDown:'PageDown', Insert:'Insert', Delete:'Delete', Backspace:'Backspace', Pause:'Pause', ScrollLock:'ScrollLock', PrintScreen:'PrintScreen', ContextMenu:'Menu', ' ':'Space' };
+    let main = '';
+    if (/^Numpad[0-9]$/.test(code)) main = 'Num' + code.slice(-1);
+    else if (code === 'NumpadAdd') main = 'Num+';
+    else if (code === 'NumpadSubtract') main = 'Num-';
+    else if (code === 'NumpadMultiply') main = 'Num*';
+    else if (code === 'NumpadDivide') main = 'Num/';
+    else if (code === 'NumpadDecimal') main = 'Num.';
+    else if (code === 'NumpadEnter') main = 'NumEnter';
+    else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(key)) main = key.toUpperCase();
+    else if (/^Key[A-Z]$/.test(code)) main = code.slice(3);
+    else if (/^Digit[0-9]$/.test(code)) main = code.slice(5);
+    else if (key.length === 1 && /[a-zA-Z0-9]/.test(key)) main = key.toUpperCase();
+    else if (key.length === 1) main = key;
+    else main = named[key] || '';
+    if (!main || ['Control','Alt','Shift','Meta'].includes(key)) return;
+    const combo = [...mods, main].join('+').toUpperCase();
+    const sound = state.sounds.find(s => String(s.hotkey || '').toUpperCase() === combo);
     if (sound) {
+      e.preventDefault();
       trigger(sound.id);
       const pad = pads.get(sound.id);
       if (pad) pulse(pad.el);

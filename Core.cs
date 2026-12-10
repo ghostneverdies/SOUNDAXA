@@ -430,12 +430,79 @@ public sealed class LibraryAudio : IDisposable
 
     public static string NormalizeHotkey(string? value)
     {
-        var t = (value ?? string.Empty).Trim();
-        if (t.Length == 1)
+        var raw = (value ?? string.Empty).Trim();
+        if (raw.Length == 0) return string.Empty;
+
+        var mods = new List<string>();
+        var rest = raw;
+        bool matched;
+        do
         {
-            var c = char.ToUpperInvariant(t[0]);
-            if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')) return c.ToString();
+            matched = false;
+            foreach (var kv in new[] {
+                new KeyValuePair<string,string>("CTRL+", "Ctrl"),
+                new KeyValuePair<string,string>("CONTROL+", "Ctrl"),
+                new KeyValuePair<string,string>("ALT+", "Alt"),
+                new KeyValuePair<string,string>("SHIFT+", "Shift"),
+                new KeyValuePair<string,string>("WIN+", "Win"),
+                new KeyValuePair<string,string>("META+", "Win"),
+                new KeyValuePair<string,string>("CMD+", "Win"),
+                new KeyValuePair<string,string>("SUPER+", "Win"),
+            })
+            {
+                if (rest.Length > kv.Key.Length && rest.StartsWith(kv.Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!mods.Contains(kv.Value)) mods.Add(kv.Value);
+                    rest = rest.Substring(kv.Key.Length);
+                    matched = true;
+                    break;
+                }
+            }
+        } while (matched);
+
+        var main = NormalizeHotkeyMain(rest);
+        if (main.Length == 0)
+        {
+            // Fallback for malformed "+" splitting edge cases (e.g. Num+)
+            if (rest.EndsWith("+", StringComparison.Ordinal))
+            {
+                var m2 = NormalizeHotkeyMain(rest);
+                if (m2.Length > 0) main = m2;
+            }
         }
+        if (main.Length == 0) return string.Empty;
+
+        var order = new[] { "Ctrl", "Alt", "Shift", "Win" };
+        mods = mods.OrderBy(m => Array.IndexOf(order, m)).ToList();
+        var combo = mods.Concat(new[] { main }).ToList();
+        if (combo.Count > 3) combo = combo.Take(3).ToList();
+        if (!combo.Any(x => !order.Contains(x))) return string.Empty;
+        return string.Join("+", combo);
+    }
+
+    private static string NormalizeHotkeyMain(string value)
+    {
+        var t = (value ?? string.Empty).Trim();
+        if (t.Length == 0) return string.Empty;
+        var up = t.ToUpperInvariant();
+        if (up.Length == 1 && ((up[0] >= 'A' && up[0] <= 'Z') || (up[0] >= '0' && up[0] <= '9'))) return up;
+        if (Regex.IsMatch(up, "^NUM[0-9]$")) return "Num" + up.Substring(3);
+        if (up == "NUMADD" || up == "NUM+" ) return "Num+";
+        if (up == "NUMSUBTRACT" || up == "NUM-" ) return "Num-";
+        if (up == "NUMMULTIPLY" || up == "NUM*" ) return "Num*";
+        if (up == "NUMDIVIDE" || up == "NUM/" ) return "Num/";
+        if (up == "NUMDECIMAL" || up == "NUM." ) return "Num.";
+        if (up == "NUMENTER") return "NumEnter";
+        if (Regex.IsMatch(up, "^F([1-9]|1[0-9]|2[0-4])$")) return up;
+        var named = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SPACE"] = "Space", ["UP"] = "Up", ["DOWN"] = "Down", ["LEFT"] = "Left", ["RIGHT"] = "Right",
+            ["HOME"] = "Home", ["END"] = "End", ["PAGEUP"] = "PageUp", ["PAGEDOWN"] = "PageDown",
+            ["INSERT"] = "Insert", ["DELETE"] = "Delete", ["BACKSPACE"] = "Backspace", ["PAUSE"] = "Pause",
+            ["SCROLLLOCK"] = "ScrollLock", ["PRINTSCREEN"] = "PrintScreen", ["MENU"] = "Menu",
+        };
+        if (named.TryGetValue(up, out var name)) return name;
+        if (t.Length == 1) return t; // symbol/punctuation
         return string.Empty;
     }
 

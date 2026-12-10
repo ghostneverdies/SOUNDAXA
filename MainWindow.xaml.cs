@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -54,6 +55,10 @@ public partial class MainWindow : Window
     private int instantsPage = 1, instantsVersion, instantsSection;
     private string instantQuery = "", myinstantsSoundUrl = "", myinstantsSoundTitle = "";
 
+    private readonly Dictionary<int, string> hotkeyIds = new();
+    private bool globalHotkeysRegistered;
+    private int nextHotkeyId = 0x5000;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -68,6 +73,8 @@ public partial class MainWindow : Window
         saveTimer.Tick += (_, _) => { saveTimer.Stop(); Save(); };
         library.PlaybackError += message => Dispatcher.BeginInvoke(new Action(() => Toast(message, "error")));
         AudioRouter.Failed += RouterFailed;
+        Activated += (_, _) => UnregisterGlobalHotkeys();
+        Deactivated += (_, _) => { if (ready && !closed) RegisterGlobalHotkeys(); };
         Closing += (_, e) =>
         {
             if (allowClose) return;
@@ -75,6 +82,7 @@ public partial class MainWindow : Window
             ShowInTaskbar = true;
             WindowState = WindowState.Minimized;
             Hide();
+            if (ready && !closed) RegisterGlobalHotkeys();
         };
         Closed += (_, _) => Shutdown();
     }
@@ -135,6 +143,7 @@ public partial class MainWindow : Window
         timer.Stop();
         saveTimer.Stop();
         webViewRetry?.Stop();
+        try { UnregisterGlobalHotkeys(); } catch { }
         try { instantsLifetime.Cancel(); } catch { }
         try { myinstantsSearch?.Cancel(); } catch { }
         try { myinstantsPlayback?.Cancel(); } catch { }
@@ -544,10 +553,12 @@ public partial class MainWindow : Window
             name = clip.Name,
             duration = clip.Duration,
             volume = clip.Volume,
-            loop = clip.Loop
+            loop = clip.Loop,
+            hotkey = clip.Hotkey
         }).ToArray();
         Post(new { type = "library", sounds, board = new { id = board.Id, name = board.Name, loop = board.Loop, count = board.Sounds.Count } });
         RefreshSavedInstants();
+        RegisterGlobalHotkeys();
     }
 
     private void SamplePlayback()
@@ -684,9 +695,11 @@ public partial class MainWindow : Window
             clip.Volume = (float)Math.Max(0d, Math.Min(2d, Number(msg, "volume", clip.Volume)));
             clip.Loop = Flag(msg, "loop", clip.Loop);
             var hotkey = LibraryAudio.NormalizeHotkey(Text(msg, "hotkey"));
-            foreach (var other in library.Offline.Sounds)
-                if (other.Id != clip.Id && string.Equals(other.Hotkey, hotkey, StringComparison.OrdinalIgnoreCase))
-                    other.Hotkey = "";
+            var duplicate = hotkey.Length > 0
+                ? library.Offline.Sounds.FirstOrDefault(other => other.Id != clip.Id && string.Equals(other.Hotkey, hotkey, StringComparison.OrdinalIgnoreCase))
+                : null;
+            if (duplicate != null)
+                throw new InvalidOperationException($"Hotkey already used by \"{duplicate.Name}\".");
             clip.Hotkey = hotkey;
             library.RefreshVolume();
             Save();
@@ -1712,8 +1725,10 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(WndProc);
+        var src = (HwndSource?)PresentationSource.FromVisual(this);
+        src?.AddHook(WndProc);
         ApplyDwmStyle(new WindowInteropHelper(this).Handle);
+        RegisterGlobalHotkeys();
     }
 
     private static void ApplyDwmStyle(IntPtr hwnd)
@@ -1733,8 +1748,28 @@ public partial class MainWindow : Window
 
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
-    private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg == WM_HOTKEY)
+        {
+            var id = wParam.ToInt32();
+            if (hotkeyIds.TryGetValue(id, out var soundId))
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!ready || closed) return;
+                    try
+                    {
+                        library.Toggle(soundId);
+                        RefreshSavedInstants();
+                    }
+                    catch (Exception ex) { Toast(ex.Message, "error"); }
+                }));
+                handled = true;
+            }
+            return IntPtr.Zero;
+        }
+
         if (msg != WM_GETMINMAXINFO) return IntPtr.Zero;
         var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
@@ -1748,6 +1783,111 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
+    private void RegisterGlobalHotkeys()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        if (IsActive) { UnregisterGlobalHotkeys(); return; }
+        if (globalHotkeysRegistered) UnregisterGlobalHotkeys();
+
+        hotkeyIds.Clear();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sound in library.Offline.Sounds)
+        {
+            var hk = LibraryAudio.NormalizeHotkey(sound.Hotkey);
+            if (hk.Length == 0 || !used.Add(hk)) continue;
+            if (!TryParseHotkey(hk, out var mods, out var vk)) continue;
+            var id = nextHotkeyId++;
+            if (RegisterHotKey(hwnd, id, mods, vk))
+                hotkeyIds[id] = sound.Id;
+        }
+        globalHotkeysRegistered = hotkeyIds.Count > 0;
+    }
+
+    private void UnregisterGlobalHotkeys()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) { hotkeyIds.Clear(); globalHotkeysRegistered = false; return; }
+        foreach (var id in hotkeyIds.Keys.ToArray())
+        {
+            try { UnregisterHotKey(hwnd, id); } catch { }
+        }
+        hotkeyIds.Clear();
+        globalHotkeysRegistered = false;
+    }
+
+    private static bool TryParseHotkey(string text, out uint modifiers, out uint vk)
+    {
+        modifiers = 0;
+        vk = 0;
+        var raw = (text ?? string.Empty).Trim();
+        if (raw.Length == 0) return false;
+
+        var rest = raw;
+        bool matched;
+        do
+        {
+            matched = false;
+            foreach (var kv in new[] {
+                new KeyValuePair<string,uint>("CTRL+", MOD_CONTROL),
+                new KeyValuePair<string,uint>("CONTROL+", MOD_CONTROL),
+                new KeyValuePair<string,uint>("ALT+", MOD_ALT),
+                new KeyValuePair<string,uint>("SHIFT+", MOD_SHIFT),
+                new KeyValuePair<string,uint>("WIN+", MOD_WIN),
+                new KeyValuePair<string,uint>("META+", MOD_WIN),
+                new KeyValuePair<string,uint>("CMD+", MOD_WIN),
+                new KeyValuePair<string,uint>("SUPER+", MOD_WIN),
+            })
+            {
+                if (rest.Length > kv.Key.Length && rest.StartsWith(kv.Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    modifiers |= kv.Value;
+                    rest = rest.Substring(kv.Key.Length);
+                    matched = true;
+                    break;
+                }
+            }
+        } while (matched);
+
+        var key = rest.Trim();
+        if (key.Length == 0) return false;
+        var up = key.ToUpperInvariant();
+
+        if (up.Length == 1 && up[0] >= 'A' && up[0] <= 'Z') { vk = (uint)up[0]; return true; }
+        if (up.Length == 1 && up[0] >= '0' && up[0] <= '9') { vk = (uint)up[0]; return true; }
+        if (up.StartsWith("NUM") && up.Length == 4 && up[3] >= '0' && up[3] <= '9') { vk = 0x60u + (uint)(up[3] - '0'); return true; }
+        if (up == "NUM+" || up == "NUMADD") { vk = VK_ADD; return true; }
+        if (up == "NUM-" || up == "NUMSUBTRACT") { vk = VK_SUBTRACT; return true; }
+        if (up == "NUM*" || up == "NUMMULTIPLY") { vk = VK_MULTIPLY; return true; }
+        if (up == "NUM/" || up == "NUMDIVIDE") { vk = VK_DIVIDE; return true; }
+        if (up == "NUM." || up == "NUMDECIMAL") { vk = VK_DECIMAL; return true; }
+        if (up == "NUMENTER") { vk = VK_RETURN; return true; } // no distinct numpad-enter VK via RegisterHotKey
+
+        if (up.Length >= 2 && up[0] == 'F' && int.TryParse(up.Substring(1), out var fn) && fn >= 1 && fn <= 24)
+        { vk = (uint)(0x70 + (fn - 1)); return true; }
+
+        var named = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SPACE"] = 0x20, ["UP"] = 0x26, ["DOWN"] = 0x28, ["LEFT"] = 0x25, ["RIGHT"] = 0x27,
+            ["HOME"] = 0x24, ["END"] = 0x23, ["PAGEUP"] = 0x21, ["PAGEDOWN"] = 0x22,
+            ["INSERT"] = 0x2D, ["DELETE"] = 0x2E, ["BACKSPACE"] = 0x08, ["PAUSE"] = 0x13,
+            ["SCROLLLOCK"] = 0x91, ["PRINTSCREEN"] = 0x2C, ["MENU"] = 0x5D,
+        };
+        if (named.TryGetValue(up, out vk)) return true;
+
+        if (key.Length == 1)
+        {
+            // Best-effort for punctuation/symbol keys
+            short mapped = VkKeyScan(key[0]);
+            if (mapped != -1)
+            {
+                vk = (uint)(mapped & 0xFF);
+                return vk != 0;
+            }
+        }
+        return false;
+    }
+
     private const int WM_GETMINMAXINFO = 0x24;
     private const uint MONITOR_DEFAULTTONEAREST = 2;
     [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int x, y; }
@@ -1759,9 +1899,24 @@ public partial class MainWindow : Window
 
     private const int WM_NCLBUTTONDOWN = 0xA1;
     private const int HTCAPTION = 0x2;
+    private const int WM_HOTKEY = 0x0312;
+    private const uint MOD_ALT = 0x0001;
+    private const uint MOD_CONTROL = 0x0002;
+    private const uint MOD_SHIFT = 0x0004;
+    private const uint MOD_WIN = 0x0008;
+    private const uint MOD_NOREPEAT = 0x4000;
+    private const uint VK_ADD = 0x6B;
+    private const uint VK_SUBTRACT = 0x6D;
+    private const uint VK_MULTIPLY = 0x6A;
+    private const uint VK_DIVIDE = 0x6F;
+    private const uint VK_DECIMAL = 0x6E;
+    private const uint VK_RETURN = 0x0D;
 
     [DllImport("user32.dll")] private static extern bool ReleaseCapture();
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+    [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+    [DllImport("user32.dll")] private static extern short VkKeyScan(char ch);
 
     private static string Text(JObject message, string key) => (string?)message[key] ?? "";
     private static double Number(JObject message, string key, double fallback = 0) => message[key] == null ? fallback : (double)message[key]!;
