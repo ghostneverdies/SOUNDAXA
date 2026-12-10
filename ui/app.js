@@ -183,7 +183,6 @@ tabsBar.addEventListener('click', (e) => {
 
 const volumeBinders = { broadcast: null, listening: null, mic: null };
 
-// Live volume bubble: follows the slider thumb and hides on the labelled 100% / 200% marks.
 function paintVolumeBubble(slider, bubble, v, muted) {
   const pct = Math.round(v * 100);
   slider.style.setProperty('--p', String(v / 2));
@@ -434,7 +433,6 @@ function trigger(id) {
   post({ type: 'toggle', id, restart: false });
   if (wasActive) {
     if (state.clickRestart) {
-      // restarting: keep playing visuals, reset progress for immediate feedback
       pad.restartAt = performance.now();
       pad.el.classList.remove('stopping');
       pad.el.classList.add('playing');
@@ -472,7 +470,6 @@ function onProgress(items, youtube) {
       updateCount();
     }
     const p = clamp(Number(it.progress) || 0, 0, 1);
-    // after a restart click, ignore stale pre-restart frames briefly
     if (pad.restartAt && performance.now() - pad.restartAt < 500 && p > 0.85) {
       pad.fill.style.transform = 'scaleX(0)';
       if (it.duration > 0) { pad.rem = null; pad.time.textContent = fmt(it.duration); }
@@ -791,7 +788,7 @@ function openSoundEditor(id) {
 
   let ac = null;
   let buf = null;
-  let peaks = null; // { min, max } per bin of the source file
+  let peaks = null;
   let peakMax = 0.05;
   let sourceLen = Number(d.duration) || 0;
   let segs = [{ a: 0, b: sourceLen }];
@@ -867,7 +864,6 @@ function openSoundEditor(id) {
     const t = total();
     clock.textContent = fmtSec(head) + ' / ' + fmtSec(t);
     headEl.style.left = (t ? clamp(head / t, 0, 1) * 100 : 0) + '%';
-    // Only touch the button when the state flips: rewriting it every frame swallows clicks on it.
     const playState = playing ? 'pause' : 'play';
     if (playBtn.dataset.state !== playState) {
       playBtn.dataset.state = playState;
@@ -1116,7 +1112,6 @@ function openSoundEditor(id) {
     return await ac.decodeAudioData(arr);
   };
   const why = (e) => (e && (e.message || e.name)) || 'decode failed';
-  // If the browser cannot decode the original file, ask the app to convert a temporary WAV copy.
   const convertedCopy = () => new Promise((resolve, reject) => {
     const timer = setTimeout(() => { previewWaiters.delete(d.id); reject(new Error('conversion timed out')); }, 20000);
     previewWaiters.set(d.id, { resolve, reject, timer });
@@ -1557,11 +1552,10 @@ function volumeTile(label, note) {
 }
 
 function levelMeter(label) {
-  // Linear 0-200% scale: the 100% mark sits exactly in the middle.
   const SEGMENTS = 48;
   const MAX = 2;
   const ATTACK_INSTANT = true;
-  const RELEASE_PER_MS = 0.00065; // fraction of full scale per ms (~1.5s to fall from 200%)
+  const RELEASE_PER_MS = 0.00065;
   const wrap = el('div', 'meter-wrap');
   const meter = el('div', 'meter segmented');
   meter.setAttribute('role', 'meter');
@@ -1571,11 +1565,11 @@ function levelMeter(label) {
   const segs = [];
   for (let i = 0; i < SEGMENTS; i++) {
     const seg = el('i');
-    const pos = (i + 1) / SEGMENTS; // 0..1 across 0-200%
+    const pos = (i + 1) / SEGMENTS;
     let hue;
-    if (pos <= 0.5) hue = 145; // 0-100%: all green
-    else if (pos <= 0.625) hue = 145 - (pos - 0.5) / 0.125 * 95; // 100-125%: green -> yellow
-    else hue = 50 - (pos - 0.625) / 0.375 * 50; // 125-200%: yellow -> red at peak
+    if (pos <= 0.5) hue = 145;
+    else if (pos <= 0.625) hue = 145 - (pos - 0.5) / 0.125 * 95;
+    else hue = 50 - (pos - 0.625) / 0.375 * 50;
     seg.style.setProperty('--hue', String(Math.round(hue)));
     segs.push(seg);
     meter.append(seg);
@@ -1834,7 +1828,6 @@ function instantCard(item) {
   card.addEventListener('click', (e) => {
     if (e.target.closest('.mi-add')) return;
     if (e.detail) card.blur();
-    // optimistic: show duration/playing feel immediately
     if (ref.data?.duration > 0 && !ref.el.classList.contains('playing')) ref.time.textContent = fmt(ref.data.duration);
     preview();
   });

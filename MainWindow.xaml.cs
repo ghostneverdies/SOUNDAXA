@@ -696,7 +696,6 @@ public partial class MainWindow : Window
         catch (Exception ex) { Toast(ex.Message, "error"); }
     }
 
-    // Makes a temporary 16-bit WAV copy of a sound so the editor can decode any format the app can play.
     private void PreviewSound(JObject msg)
     {
         var id = Text(msg, "id");
@@ -740,7 +739,6 @@ public partial class MainWindow : Window
             {
                 var total = reader.TotalTime.TotalSeconds;
 
-                // The editor sends the clips to keep, in order: [[start, end], ...] in seconds of the original file.
                 var ranges = new List<(double From, double To)>();
                 if (msg["segments"] is JArray segs)
                 {
@@ -842,8 +840,8 @@ public partial class MainWindow : Window
         myinstantsPlayback?.Cancel();
         try
         {
-            library.Stop(PreviewId); // Myinstants preview
-            library.StopAll();       // offline library sounds
+            library.Stop(PreviewId);
+            library.StopAll();
         }
         catch (Exception ex) { Toast(ex.Message, "error"); }
         if (hadPreview)
@@ -852,7 +850,7 @@ public partial class MainWindow : Window
             myinstantsSoundActive = false;
             Post(new { type = "myinstants.preview", url = "", playing = false, loading = false });
         }
-        _ = StopYouTubePlaybackAsync(); // pauses only, keeps position
+        _ = StopYouTubePlaybackAsync();
         SamplePlayback();
     }
 
@@ -1474,8 +1472,6 @@ public partial class MainWindow : Window
 
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 
-    // Both WebView2 controls are separate native windows, so WPF's XAML order does not decide
-    // which one is drawn on top. Put the YouTube window above the app UI window explicitly.
     private void BringYouTubeToFront()
     {
         try
@@ -1483,7 +1479,7 @@ public partial class MainWindow : Window
             var h = YouTubeWeb?.Handle ?? IntPtr.Zero;
             if (h == IntPtr.Zero) return;
             const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
-            SetWindowPos(h, IntPtr.Zero /* HWND_TOP */, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+            SetWindowPos(h, IntPtr.Zero , 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
         }
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
@@ -1517,8 +1513,6 @@ public partial class MainWindow : Window
                 youTubeUserData = CreateWebViewUserData();
                 var opts = new CoreWebView2EnvironmentOptions();
                 var env = await CoreWebView2Environment.CreateAsync(null, youTubeUserData, opts);
-                // A collapsed WPF WebView2 has no HWND and can wait forever to initialize,
-                // so keep it visible (already positioned over the YouTube stage) while it starts.
                 YouTubeWeb.DefaultBackgroundColor = System.Drawing.Color.FromArgb(11, 13, 18);
                 webInitializing = true;
                 UpdateYouTubeVisibility();
@@ -1586,7 +1580,6 @@ public partial class MainWindow : Window
         }
     }
 
-    // Pauses the YouTube video where it is (no seek, no reload) so the person can resume it.
     private async Task StopYouTubePlaybackAsync()
     {
         try

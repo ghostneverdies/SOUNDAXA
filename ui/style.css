@@ -2090,7 +2090,6 @@ select.danger,
   --p: .5;
 }
 
-/* Live value: rides above the thumb (thumb is 14px wide, so its centre is 7px + (width - 14px) * p). */
 .vol-bubble {
   position: absolute;
   top: 0;
@@ -2119,7 +2118,6 @@ select.danger,
   opacity: 0;
 }
 
-/* Static marks under the track, on a different row than the live value so they never collide. */
 .vol-scale {
   position: relative;
   height: 12px;
@@ -2648,7 +2646,6 @@ select.danger,
   background: rgba(111, 214, 163, .16);
 }
 
-/* Sound editor */
 .sound-edit {
   display: flex;
   flex-direction: column;
@@ -2785,7 +2782,6 @@ select.danger,
   padding-top: 18px;
 }
 
-/* MyInstants save button: stable, larger hit area (no movement between press and release) */
 .mi-card .mi-add,
 .mi-card .mi-add:hover,
 .mi-card .mi-add:active,
