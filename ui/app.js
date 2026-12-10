@@ -39,6 +39,8 @@ const ICON = {
   play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
   pause: '<rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/>',
   trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 14h10l1-14"/>',
+  split: '<path d="M12 3v18"/><path d="M6 8l-4 4 4 4"/><path d="M18 8l4 4-4 4"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   check: '<path d="m5 12 5 5 9-10"/>',
   download: '<path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 19h14"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 8.96 4.6H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/>',
@@ -612,7 +614,9 @@ function openMenu(id, x, y) {
   const loop = !!pad.data.loop;
   const playing = state.active.has(id);
   menu.innerHTML =
-    `<button role="menuitem" data-act="play">${ico('play')}<span>${playing ? 'Restart' : 'Play'}</span></button>` +
+    (playing
+      ? `<button role="menuitem" data-act="stop">${ico('stop')}<span>Stop sound</span></button>`
+      : `<button role="menuitem" data-act="play">${ico('play')}<span>Play</span></button>`) +
     `<button role="menuitemcheckbox" aria-checked="${loop}" data-act="loop">${ico('repeat')}<span>Loop</span><span class="check">${ico('check')}</span></button>` +
     `<button role="menuitem" data-act="settings">${ico('settings')}<span>Sound settings</span></button>` +
     `<button role="menuitem" data-act="edit">${ico('scissors')}<span>Edit sound</span></button>` +
@@ -652,7 +656,13 @@ menu.addEventListener('click', (e) => {
     return;
   }
   closeMenu();
-  if (act === 'play') {
+  if (act === 'stop') {
+    if (state.active.has(id)) {
+      post({ type: 'stop', id });
+      pad.el.classList.add('stopping');
+    }
+  }
+  else if (act === 'play') {
     const wasActive = state.active.has(id);
     post({ type: 'toggle', id, restart: true });
     const pad = pads.get(id);
@@ -762,256 +772,402 @@ function field(labelText, control) {
 }
 
 
+const previewWaiters = new Map();
+function onSoundPreview(m) {
+  const w = previewWaiters.get(m.id);
+  if (!w) return;
+  previewWaiters.delete(m.id);
+  clearTimeout(w.timer);
+  if (m.ok && m.file) w.resolve(m.file); else w.reject(new Error(m.error || 'conversion failed'));
+}
+
 function openSoundEditor(id) {
   const d = state.sounds.find(s => s.id === id);
   if (!d) return;
   const fileUrl = 'https://media.local/' + encodeURIComponent(d.file || '');
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const MIN_CLIP = 0.05;
+  const BINS = 4000;
+
+  let ac = null;
+  let buf = null;
+  let peaks = null; // { min, max } per bin of the source file
+  let peakMax = 0.05;
+  let sourceLen = Number(d.duration) || 0;
+  let segs = [{ a: 0, b: sourceLen }];
+  let selected = 0;
+  let head = 0;
+  let dirty = false;
+  let closed = false;
+  let saving = false;
+  let scrubbing = false;
+  let resumeAfterScrub = false;
+  const history = [];
+
+  let playing = false;
+  let playCtx0 = 0;
+  let playHead0 = 0;
+  let raf = 0;
+  let sources = [];
+
   const body = el('div', 'sound-edit');
 
-  const top = el('div', 'sound-edit-top');
-  const name = el('div', 'sound-edit-name', d.name || 'Sound');
-  const meta = el('div', 'sound-edit-meta', 'Select the part to keep or remove.');
-  top.append(name, meta);
+  const edBtn = (icon, label, tip, cls = '') => {
+    const b = button('', 'btn subtle ' + cls);
+    b.innerHTML = ico(icon) + '<span>' + label + '</span>';
+    b.title = tip;
+    return b;
+  };
+  const bar = el('div', 'ed-bar');
+  const playBtn = edBtn('play', 'Play', 'Play / pause (Space)', 'ed-play');
+  const splitBtn = edBtn('split', 'Split', 'Split at the playhead (S)');
+  const delBtn = edBtn('trash', 'Delete', 'Delete the selected clip (Del)', 'ed-del');
+  const undoBtn = edBtn('undo', 'Undo', 'Undo (Ctrl+Z)');
+  const clock = el('div', 'ed-clock', '0:00.00 / 0:00.00');
+  bar.append(playBtn, el('div', 'ed-sep'), splitBtn, delBtn, undoBtn, clock);
 
-  const waveWrap = el('div', 'wave-wrap');
-  const canvas = document.createElement('canvas');
-  canvas.className = 'wave-canvas';
-  canvas.width = 1200; canvas.height = 220;
-  const overlay = el('div', 'wave-overlay');
-  const sel = el('div', 'wave-sel');
-  const playhead = el('div', 'wave-playhead');
-  const handleL = el('button', 'wave-handle left'); handleL.type = 'button'; handleL.setAttribute('aria-label', 'Selection start');
-  const handleR = el('button', 'wave-handle right'); handleR.type = 'button'; handleR.setAttribute('aria-label', 'Selection end');
-  sel.append(handleL, handleR);
-  overlay.append(sel, playhead);
-  waveWrap.append(canvas, overlay);
+  const track = el('div', 'ed-track loading');
+  const clipsEl = el('div', 'ed-clips');
+  const headEl = el('div', 'ed-head');
+  track.append(clipsEl, headEl);
 
-  const times = el('div', 'wave-times');
-  const tStart = el('span', null, '0:00');
-  const tSel = el('span', 'wave-times-sel', 'Selection 0:00 – 0:00');
-  const tEnd = el('span', null, '0:00');
-  times.append(tStart, tSel, tEnd);
-
-  const controls = el('div', 'wave-controls');
-  const modeWrap = el('div', 'segmented');
-  const keepBtn = el('button', 'seg active'); keepBtn.type = 'button'; keepBtn.textContent = 'Keep selected';
-  const removeBtn = el('button', 'seg'); removeBtn.type = 'button'; removeBtn.textContent = 'Remove selected';
-  modeWrap.append(keepBtn, removeBtn);
-
-  const timeInputs = el('div', 'wave-inputs');
-  const inStart = document.createElement('input'); inStart.type = 'number'; inStart.min = '0'; inStart.step = '0.01'; inStart.className = 'wave-num';
-  const inEnd = document.createElement('input'); inEnd.type = 'number'; inEnd.min = '0'; inEnd.step = '0.01'; inEnd.className = 'wave-num';
-  const startWrap = el('label', 'wave-field'); startWrap.append(el('span', null, 'Start (s)'), inStart);
-  const endWrap = el('label', 'wave-field'); endWrap.append(el('span', null, 'End (s)'), inEnd);
-  timeInputs.append(startWrap, endWrap);
-
-  controls.append(modeWrap, timeInputs);
-
-  const transport = el('div', 'wave-transport');
-  const playBtn = button('Play', 'btn subtle');
-  playBtn.innerHTML = ico('play') + '<span>Play</span>';
-  const playSelBtn = button('Play selection', 'btn subtle');
-  playSelBtn.innerHTML = ico('play') + '<span>Play selection</span>';
-  const zoomHint = el('div', 'mini-note wave-note', 'Tip: drag the handles to trim. Preview before saving.');
-  transport.append(playBtn, playSelBtn, zoomHint);
-
-  const status = el('div', 'mini-note');
-  body.append(top, waveWrap, times, controls, transport, status);
+  const status = el('div', 'mini-note ed-status');
+  body.append(bar, track, status);
 
   const foot = el('div', 'modal-foot');
   const cancel = button('Cancel', 'btn subtle');
-  const spacer = el('div', 'spacer');
-  const save = button('Save edit', 'btn primary');
-  foot.append(spacer, cancel, save);
+  const save = button('Save', 'btn primary');
+  foot.append(el('div', 'spacer'), cancel, save);
 
-  const audio = new Audio(fileUrl);
-  audio.preload = 'auto';
-  let duration = Number(d.duration) || 0;
-  let selA = 0;
-  let selB = Math.max(0, duration);
-  let mode = 'keep';
-  let dragging = null; // 'l' | 'r' | 'new'
-  let dragAnchor = 0;
-
-  function fmtSec(s) { s = Math.max(0, Number(s) || 0); const m = Math.floor(s / 60); const ss = (s % 60).toFixed(2).padStart(5, '0'); return m + ':' + ss; }
-  function clampSel() {
-    selA = clamp(selA, 0, duration);
-    selB = clamp(selB, 0, duration);
-    if (selB < selA) { const t = selA; selA = selB; selB = t; }
-    if (selB - selA < 0.01 && duration > 0.01) {
-      if (dragging === 'l') selA = Math.max(0, selB - 0.01);
-      else selB = Math.min(duration, selA + 0.01);
+  const fmtSec = (s) => {
+    s = Math.max(0, Number(s) || 0);
+    return Math.floor(s / 60) + ':' + (s % 60).toFixed(2).padStart(5, '0');
+  };
+  const total = () => segs.reduce((n, s) => n + (s.b - s.a), 0);
+  const locate = (t) => {
+    let offset = 0;
+    for (let i = 0; i < segs.length; i++) {
+      const len = segs[i].b - segs[i].a;
+      if (t < offset + len || i === segs.length - 1) return { i, offset };
+      offset += len;
     }
-  }
-  function paintSel() {
-    clampSel();
-    const pctA = duration ? (selA / duration) * 100 : 0;
-    const pctB = duration ? (selB / duration) * 100 : 100;
-    sel.style.left = pctA + '%';
-    sel.style.width = Math.max(0, pctB - pctA) + '%';
-    tSel.textContent = `Selection ${fmtSec(selA)} – ${fmtSec(selB)} (${fmtSec(selB - selA)})`;
-    inStart.value = selA.toFixed(2);
-    inEnd.value = selB.toFixed(2);
-    tEnd.textContent = fmtSec(duration);
-  }
-  function paintPlayhead() {
-    const p = duration ? (audio.currentTime / duration) * 100 : 0;
-    playhead.style.left = clamp(p, 0, 100) + '%';
-  }
-  function xToTime(clientX) {
-    const r = waveWrap.getBoundingClientRect();
-    const p = clamp((clientX - r.left) / Math.max(1, r.width), 0, 1);
-    return p * duration;
-  }
-  function setMode(m) {
-    mode = m;
-    keepBtn.classList.toggle('active', m === 'keep');
-    removeBtn.classList.toggle('active', m === 'remove');
-    meta.textContent = m === 'keep' ? 'Keep only the highlighted part.' : 'Remove the highlighted part and keep the rest.';
+    return { i: 0, offset: 0 };
+  };
+  const offsetOf = (idx) => segs.slice(0, idx).reduce((n, s) => n + (s.b - s.a), 0);
+
+  function canSplit() {
+    if (!buf) return false;
+    const { i, offset } = locate(head);
+    const inner = head - offset;
+    const len = segs[i].b - segs[i].a;
+    return inner > MIN_CLIP && len - inner > MIN_CLIP;
   }
 
-  function drawWave(buffer) {
-    const ctx = canvas.getContext('2d');
-    const w = canvas.width, h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    // background
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, 'rgba(111,214,163,0.10)');
-    g.addColorStop(1, 'rgba(143,220,242,0.03)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
+  function updateUi() {
+    const t = total();
+    clock.textContent = fmtSec(head) + ' / ' + fmtSec(t);
+    headEl.style.left = (t ? clamp(head / t, 0, 1) * 100 : 0) + '%';
+    // Only touch the button when the state flips: rewriting it every frame swallows clicks on it.
+    const playState = playing ? 'pause' : 'play';
+    if (playBtn.dataset.state !== playState) {
+      playBtn.dataset.state = playState;
+      playBtn.innerHTML = ico(playState) + '<span>' + (playing ? 'Pause' : 'Play') + '</span>';
+    }
+    playBtn.disabled = !buf;
+    splitBtn.disabled = !canSplit();
+    delBtn.disabled = !buf || segs.length < 2;
+    undoBtn.disabled = !history.length;
+    save.disabled = !dirty || saving;
+    [...clipsEl.children].forEach((c, i) => c.classList.toggle('selected', i === selected));
+  }
 
-    const data = buffer.getChannelData(0);
-    const step = Math.max(1, Math.floor(data.length / w));
+  function peakRange(t0, t1) {
+    if (!peaks || !sourceLen) return [0, 0];
+    const i0 = clamp(Math.floor(t0 / sourceLen * BINS), 0, BINS - 1);
+    const i1 = clamp(Math.max(i0 + 1, Math.ceil(t1 / sourceLen * BINS)), 1, BINS);
+    let lo = 0, hi = 0;
+    for (let i = i0; i < i1; i++) {
+      if (peaks.min[i] < lo) lo = peaks.min[i];
+      if (peaks.max[i] > hi) hi = peaks.max[i];
+    }
+    return [lo, hi];
+  }
+
+  function drawClip(cv, seg) {
+    const host = cv.parentElement;
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
+    const g = cv.getContext('2d');
+    g.scale(dpr, dpr);
     const mid = h / 2;
-    ctx.beginPath();
-    for (let x = 0; x < w; x++) {
-      const start = x * step;
-      let min = 1, max = -1;
-      for (let j = 0; j < step; j++) { const v = data[start + j] || 0; if (v < min) min = v; if (v > max) max = v; }
-      const y1 = mid + min * mid * 0.92;
-      const y2 = mid + max * mid * 0.92;
-      ctx.moveTo(x + 0.5, y1);
-      ctx.lineTo(x + 0.5, y2);
+    const scale = (h / 2) * 0.9 / peakMax;
+    const n = Math.max(2, Math.floor(w / 2));
+    const top = [], bottom = [];
+    for (let k = 0; k <= n; k++) {
+      const t0 = seg.a + (k / (n + 1)) * (seg.b - seg.a);
+      const t1 = seg.a + ((k + 1) / (n + 1)) * (seg.b - seg.a);
+      const [lo, hi] = peaks ? peakRange(t0, t1) : [-0.02, 0.02];
+      const x = (k / n) * w;
+      top.push([x, Math.min(mid - 1, mid - hi * scale)]);
+      bottom.push([x, Math.max(mid + 1, mid - lo * scale)]);
     }
-    ctx.strokeStyle = 'rgba(180, 245, 220, 0.85)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // midline
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.beginPath(); ctx.moveTo(0, mid + 0.5); ctx.lineTo(w, mid + 0.5); ctx.stroke();
+    g.beginPath();
+    top.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    for (let i = bottom.length - 1; i >= 0; i--) g.lineTo(bottom[i][0], bottom[i][1]);
+    g.closePath();
+    g.fillStyle = peaks ? 'rgba(130, 228, 190, .38)' : 'rgba(130, 228, 190, .12)';
+    g.fill();
+    g.lineJoin = 'miter';
+    g.lineWidth = 1.25;
+    g.strokeStyle = peaks ? 'rgba(190, 248, 224, .95)' : 'rgba(190, 248, 224, .3)';
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, mid + .5);
+    g.lineTo(w, mid + .5);
+    g.strokeStyle = 'rgba(255, 255, 255, .08)';
+    g.lineWidth = 1;
+    g.stroke();
   }
 
-  function drawPlaceholder() {
-    const ctx = canvas.getContext('2d');
-    const w = canvas.width, h = canvas.height;
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.03)'; ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(111,214,163,0.25)'; ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = 0; x < w; x += 2) { const y = h / 2 + Math.sin(x / 18) * 18 * Math.sin(x / 120 + 0.4); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-    ctx.stroke();
+  function drawAll() {
+    [...clipsEl.children].forEach((c, i) => { const cv = c.firstChild; if (cv && segs[i]) drawClip(cv, segs[i]); });
   }
-  drawPlaceholder();
 
-  // load duration/waveform
-  audio.addEventListener('loadedmetadata', () => {
-    duration = audio.duration || duration || 0;
-    if (!selB || selB > duration) selB = duration;
-    tEnd.textContent = fmtSec(duration);
-    paintSel();
+  function renderClips() {
+    clipsEl.textContent = '';
+    segs.forEach((s) => {
+      const c = el('div', 'ed-clip');
+      c.style.flex = '0 0 ' + ((s.b - s.a) / (total() || 1) * 100) + '%';
+      c.append(document.createElement('canvas'));
+      clipsEl.append(c);
+    });
+    drawAll();
+    updateUi();
+  }
+
+  const snapshot = () => history.push(JSON.stringify({ segs, selected, head }));
+
+  function stopSources() {
+    sources.forEach((s) => { try { s.onended = null; s.stop(); } catch { } });
+    sources = [];
+  }
+
+  function pause() {
+    if (!playing) return;
+    head = Math.min(total(), playHead0 + Math.max(0, ac.currentTime - playCtx0));
+    stopSources();
+    playing = false;
+    cancelAnimationFrame(raf);
+    updateUi();
+  }
+
+  function play() {
+    if (!buf || !ac || playing) return;
+    ac.resume?.();
+    if (head >= total() - 0.01) head = 0;
+    const t0 = ac.currentTime + 0.05;
+    let off = 0;
+    for (const s of segs) {
+      const len = s.b - s.a;
+      if (head >= off + len) { off += len; continue; }
+      const inner = Math.max(0, head - off);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      src.connect(ac.destination);
+      src.start(t0 + (off + inner - head), s.a + inner, len - inner);
+      sources.push(src);
+      off += len;
+    }
+    playCtx0 = t0;
+    playHead0 = head;
+    playing = true;
+    const tick = () => {
+      if (!playing) return;
+      head = Math.min(total(), playHead0 + Math.max(0, ac.currentTime - playCtx0));
+      if (head >= total() - 0.003) {
+        stopSources();
+        playing = false;
+        head = total();
+      }
+      const i = locate(head).i;
+      if (i !== selected) selected = i;
+      updateUi();
+      if (playing) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    updateUi();
+  }
+
+  const togglePlay = () => { playing ? pause() : play(); };
+
+  function split() {
+    if (!canSplit()) return;
+    pause();
+    const { i, offset } = locate(head);
+    const s = segs[i];
+    const cut = s.a + (head - offset);
+    snapshot();
+    segs = [...segs.slice(0, i), { a: s.a, b: cut }, { a: cut, b: s.b }, ...segs.slice(i + 1)];
+    selected = i + 1;
+    dirty = true;
+    renderClips();
+  }
+
+  function removeSelected() {
+    if (!buf || segs.length < 2) return;
+    pause();
+    snapshot();
+    const cutAt = offsetOf(selected);
+    segs = segs.filter((_, i) => i !== selected);
+    head = Math.min(cutAt, total());
+    selected = locate(head).i;
+    dirty = true;
+    renderClips();
+  }
+
+  function undo() {
+    if (!history.length) return;
+    pause();
+    const prev = JSON.parse(history.pop());
+    segs = prev.segs;
+    selected = prev.selected;
+    head = prev.head;
+    dirty = history.length > 0;
+    renderClips();
+  }
+
+  function seekFromX(clientX) {
+    const r = track.getBoundingClientRect();
+    const t = total();
+    head = clamp((clientX - r.left) / Math.max(1, r.width), 0, 1) * t;
+    selected = locate(Math.min(head, t - 0.0001)).i;
+    updateUi();
+  }
+
+  track.addEventListener('pointerdown', (e) => {
+    if (!buf || e.button !== 0) return;
+    resumeAfterScrub = playing;
+    pause();
+    scrubbing = true;
+    track.setPointerCapture?.(e.pointerId);
+    seekFromX(e.clientX);
   });
-  audio.addEventListener('timeupdate', paintPlayhead);
-  audio.addEventListener('ended', () => { playBtn.innerHTML = ico('play') + '<span>Play</span>'; });
+  track.addEventListener('pointermove', (e) => { if (scrubbing) seekFromX(e.clientX); });
+  const endScrub = () => {
+    if (!scrubbing) return;
+    scrubbing = false;
+    if (resumeAfterScrub) { resumeAfterScrub = false; play(); }
+  };
+  track.addEventListener('pointerup', endScrub);
+  track.addEventListener('pointercancel', endScrub);
+
+  playBtn.addEventListener('click', togglePlay);
+  splitBtn.addEventListener('click', split);
+  delBtn.addEventListener('click', removeSelected);
+  undoBtn.addEventListener('click', undo);
+
+  const isTyping = (t) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+  const eat = (e) => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+  const onKey = (e) => {
+    if (closed || !modal || modal.card !== m.card || isTyping(e.target)) return;
+    const key = e.key.toLowerCase();
+    if (e.code === 'Space') { eat(e); document.activeElement?.blur?.(); togglePlay(); }
+    else if (key === 's' && !e.ctrlKey && !e.metaKey && !e.altKey) { eat(e); split(); }
+    else if (key === 'delete' || key === 'backspace') { eat(e); removeSelected(); }
+    else if (key === 'z' && (e.ctrlKey || e.metaKey)) { eat(e); undo(); }
+  };
+  const onKeyUp = (e) => { if (!closed && e.code === 'Space' && !isTyping(e.target)) eat(e); };
+  window.addEventListener('keydown', onKey, true);
+  window.addEventListener('keyup', onKeyUp, true);
+
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => drawAll()) : null;
+
+  const m = openModal({
+    title: 'Edit sound',
+    subtitle: d.name || 'Sound',
+    body,
+    footer: foot,
+    wide: true,
+    onClose: () => {
+      closed = true;
+      pause();
+      stopSources();
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      ro?.disconnect();
+      try { ac?.close(); } catch { }
+    },
+  });
+  ro?.observe(track);
+  renderClips();
+
+  try { ac = new AC(); } catch { status.textContent = 'Audio is not available here.'; }
+
+  const loadBuffer = async (url) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const arr = await res.arrayBuffer();
+    return await ac.decodeAudioData(arr);
+  };
+  const why = (e) => (e && (e.message || e.name)) || 'decode failed';
+  // If the browser cannot decode the original file, ask the app to convert a temporary WAV copy.
+  const convertedCopy = () => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { previewWaiters.delete(d.id); reject(new Error('conversion timed out')); }, 20000);
+    previewWaiters.set(d.id, { resolve, reject, timer });
+    post({ type: 'sound.preview', id: d.id });
+  });
 
   (async () => {
+    if (!ac) return;
     try {
-      status.textContent = 'Loading waveform…';
-      const res = await fetch(fileUrl);
-      const arr = await res.arrayBuffer();
-      const AC = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AC();
-      const buf = await ctx.decodeAudioData(arr.slice(0));
-      duration = buf.duration || duration;
-      selB = duration;
-      tEnd.textContent = fmtSec(duration);
-      drawWave(buf);
-      paintSel();
-      status.textContent = '';
-      ctx.close?.();
+      try {
+        buf = await loadBuffer(fileUrl);
+      } catch (first) {
+        const file = await convertedCopy().catch((e) => { throw new Error(why(first) + ' / ' + why(e)); });
+        buf = await loadBuffer('https://media.local/' + encodeURI(file));
+      }
+      if (closed) return;
+      sourceLen = buf.duration;
+      segs = [{ a: 0, b: sourceLen }];
+      peaks = { min: new Float32Array(BINS), max: new Float32Array(BINS) };
+      const per = buf.length / BINS;
+      for (let c = 0; c < buf.numberOfChannels; c++) {
+        const data = buf.getChannelData(c);
+        for (let i = 0; i < BINS; i++) {
+          const from = Math.floor(i * per), to = Math.min(buf.length, Math.max(from + 1, Math.floor((i + 1) * per)));
+          let lo = peaks.min[i], hi = peaks.max[i];
+          for (let j = from; j < to; j++) { const v = data[j]; if (v < lo) lo = v; if (v > hi) hi = v; }
+          peaks.min[i] = lo;
+          peaks.max[i] = hi;
+        }
+      }
+      peakMax = 0.05;
+      for (let i = 0; i < BINS; i++) peakMax = Math.max(peakMax, peaks.max[i], -peaks.min[i]);
+      track.classList.remove('loading');
+      renderClips();
     } catch (err) {
-      status.textContent = 'Waveform preview unavailable. You can still trim by time.';
-      if (!duration) { duration = Number(d.duration) || 0; selB = duration; paintSel(); }
+      if (closed) return;
+      track.classList.remove('loading');
+      status.textContent = 'Could not load this sound for editing (' + why(err) + ').';
     }
   })();
 
-  // interactions
-  waveWrap.addEventListener('pointerdown', (e) => {
-    if (!duration) return;
-    if (e.target === handleL) { dragging = 'l'; }
-    else if (e.target === handleR) { dragging = 'r'; }
-    else {
-      dragging = 'new'; dragAnchor = xToTime(e.clientX); selA = dragAnchor; selB = dragAnchor;
-    }
-    waveWrap.setPointerCapture?.(e.pointerId);
-    paintSel();
-  });
-  waveWrap.addEventListener('pointermove', (e) => {
-    if (!dragging || !duration) return;
-    const t = xToTime(e.clientX);
-    if (dragging === 'l') selA = Math.min(t, selB - 0.01);
-    else if (dragging === 'r') selB = Math.max(t, selA + 0.01);
-    else { selA = Math.min(dragAnchor, t); selB = Math.max(dragAnchor, t); }
-    paintSel();
-  });
-  const endDrag = () => { dragging = null; };
-  waveWrap.addEventListener('pointerup', endDrag);
-  waveWrap.addEventListener('pointercancel', endDrag);
-  waveWrap.addEventListener('lostpointercapture', endDrag);
-
-  inStart.addEventListener('change', () => { selA = Number(inStart.value) || 0; paintSel(); });
-  inEnd.addEventListener('change', () => { selB = Number(inEnd.value) || 0; paintSel(); });
-  keepBtn.addEventListener('click', () => setMode('keep'));
-  removeBtn.addEventListener('click', () => setMode('remove'));
-
-  playBtn.addEventListener('click', () => {
-    if (audio.paused) { audio.play().catch(() => { }); playBtn.innerHTML = ico('pause') + '<span>Pause</span>'; }
-    else { audio.pause(); playBtn.innerHTML = ico('play') + '<span>Play</span>'; }
-  });
-  playSelBtn.addEventListener('click', () => {
-    clampSel();
-    audio.currentTime = selA;
-    audio.play().catch(() => { });
-    playBtn.innerHTML = ico('pause') + '<span>Pause</span>';
-    const stopAt = selB;
-    const onTime = () => {
-      if (audio.currentTime >= stopAt - 0.02) { audio.pause(); audio.removeEventListener('timeupdate', onTime); playBtn.innerHTML = ico('play') + '<span>Play</span>'; }
-    };
-    audio.addEventListener('timeupdate', onTime);
-  });
-
-  const m = openModal({ title: 'Edit sound', subtitle: d.name || 'Trim audio for this soundboard.', body, footer: foot, wide: true });
-  paintSel(); setMode('keep');
-
-  cancel.addEventListener('click', () => { audio.pause(); m.close(); });
   save.addEventListener('click', () => {
-    clampSel();
-    if (selB - selA < 0.05) { status.textContent = 'Selection is too short.'; return; }
-    if (mode === 'remove' && selA <= 0.01 && selB >= duration - 0.01) { status.textContent = 'That would remove the whole sound.'; return; }
-    save.disabled = true;
-    save.textContent = 'Saving...';
-    status.textContent = 'Applying edit...';
-    post({ type: 'sound.edit', id: d.id, mode, start: selA, end: selB });
-    // close optimistically; host will toast and refresh library
-    setTimeout(() => { audio.pause(); m.close(); }, 250);
+    if (!dirty || saving || !buf) return;
+    pause();
+    saving = true;
+    save.textContent = 'Saving…';
+    updateUi();
+    post({ type: 'sound.edit', id: d.id, segments: segs.map((s) => [+s.a.toFixed(5), +s.b.toFixed(5)]) });
+    setTimeout(() => m.close(), 250);
   });
-
-  // cleanup when modal is removed
-  const obs = new MutationObserver(() => {
-    if (!document.body.contains(m.card)) { try { audio.pause(); } catch {} obs.disconnect(); }
-  });
-  obs.observe(document.body, { childList: true, subtree: true });
+  cancel.addEventListener('click', m.close);
 }
 
 function openSoundSettings(id) {
@@ -1342,7 +1498,7 @@ function applyRoutingToUI() {
   a.micNote.textContent = micConfigured && !micConnected
     ? 'This microphone is disconnected. Reconnect it, then press Refresh devices.'
     : micAvail
-      ? 'Live input selected. SOUNDAXA never falls back to the Windows default microphone.'
+      ? ''
       : micConfigured
         ? 'The saved microphone is not available. Microphone features are disabled.'
         : 'No microphone selected. Pick an input device to enable the mic.';
@@ -1478,7 +1634,7 @@ function buildAudioModal() {
   const refreshRow = el('div', 'refresh-row');
   const refresh = button('Refresh devices', 'btn subtle refresh-devices');
   refresh.innerHTML = ico('refresh') + '<span>Refresh devices</span>';
-  const refreshNote = el('div', 'mini-note', 'Use this if you plugged in or removed a device.');
+  const refreshNote = el('div', 'mini-note', '');
   refreshRow.append(refresh, refreshNote);
 
   const levels = el('div', 'card-panel');
@@ -1688,8 +1844,11 @@ function instantCard(item) {
     ripple(card, e);
     pulse(card);
   });
+  add.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+  add.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
   add.addEventListener('click', (e) => {
     e.stopPropagation();
+    e.preventDefault();
     if (add.classList.contains('saved') || add.classList.contains('saving')) return;
     add.classList.add('saving');
     add.innerHTML = ico('refresh');
@@ -2062,6 +2221,10 @@ host && host.addEventListener('message', (e) => {
 
     case 'library':
       onLibrary(m.sounds, m.board);
+      break;
+
+    case 'sound.preview':
+      onSoundPreview(m);
       break;
 
     case 'progress':
