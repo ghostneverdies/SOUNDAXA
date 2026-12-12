@@ -12,7 +12,7 @@
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20x64-0A7CFF?logo=windows&logoColor=white" />
   <img alt=".NET Framework" src="https://img.shields.io/badge/.NET%20Framework-4.8-512BD4?logo=dotnet&logoColor=white" />
   <img alt="UI" src="https://img.shields.io/badge/UI-WPF%20%2B%20WebView2-0F9D58" />
-  <img alt="Audio" src="https://img.shields.io/badge/audio-NAudio%20%2B%20native%20router-1F6FEB" />
+  <img alt="Audio" src="https://img.shields.io/badge/audio-NAudio%20%2B%20rust%20router%20engine-1F6FEB" />
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-2EA043" /></a>
   <a href=".github/workflows/release.yml"><img alt="Release workflow" src="https://img.shields.io/badge/workflow-release-8A2BE2?logo=githubactions&logoColor=white" /></a>
 </p>
