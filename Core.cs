@@ -125,6 +125,7 @@ public sealed class LibraryState
     public bool LoopAll { get; set; }
     public bool ClickRestart { get; set; }
     public bool AllowOverlap { get; set; }
+    public int InterfaceScale { get; set; } = 100;
     public RoutingSettings Audio { get; set; } = new();
 }
 

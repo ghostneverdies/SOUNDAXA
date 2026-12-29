@@ -43,7 +43,10 @@ SOUNDAXA is a desktop soundboard for Windows built by GHO5T. It combines a local
 - **YouTube tab** — embedded WebView2 YouTube view with playback routed through the app's audio path.
 - **Audio routing** — native `soundaxa_router.dll` handles broadcast output, listening output, microphone routing, and noise/echo processing options.
 - **Soundboard controls** — global volume, per-board loop, overlap/restart behavior, and stop-all.
-- **System tray** — minimize/close to tray with quick actions: Open SOUNDAXA, Stop all sounds, Exit.
+- **Level meters** — live Broadcast and Listening meters (0–200%) under the volume sliders.
+- **Interface scale** — 50% to 200%, from **Settings** or with `Ctrl +`, `Ctrl -` and `Ctrl 0`. The choice is saved.
+- **Windows accent border** — the active window uses your accent color (Windows 11).
+- **System tray** — closing the window keeps the app in the tray, with quick actions: Open SOUNDAXA, Stop all sounds, Reconnect VB-CABLE, Restart SOUNDAXA, Exit.
 
 ## Audio Behavior
 
@@ -53,9 +56,9 @@ SOUNDAXA is a desktop soundboard for Windows built by GHO5T. It combines a local
 
 ## Requirements
 
-- Windows x64
+- Windows x64, Windows 10 build 19041 or newer
 - [.NET Framework 4.8](https://dotnet.microsoft.com/download/dotnet-framework/net48)
-- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (for the YouTube tab)
+- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (for the interface and the YouTube tab)
 - [VB-CABLE](https://vb-audio.com/Cable/) (for virtual broadcast output)
 
 ## Usage (Discord / voice chat)
@@ -66,7 +69,7 @@ SOUNDAXA is a desktop soundboard for Windows built by GHO5T. It combines a local
 4. Set **Input Device** to **CABLE Output (VB-Audio Virtual Cable)**.
 5. Keep **Output Device** as your normal headphones/speakers.
 
-Discord will hear the SOUNDAXA mix sent to VB-CABLE (local sounds, and mic/YouTube if enabled in your routing settings).
+Discord will hear the SOUNDAXA mix sent to VB-CABLE (local sounds, YouTube audio, and your mic if it is turned on).
 
 ## Build
 
@@ -91,17 +94,23 @@ dotnet publish -c Release -o publish
 
 The publish output includes `SOUNDAXA.exe`, `soundaxa_router.dll`, and required dependencies.
 
+### Release
+
+Set `AppVersion` in `installer/installer.iss`, push, then run the **Release** workflow from the Actions tab on the branch you want to release. It creates the `v<version>` tag, the installer and the portable ZIP.
+
 ## Data
 
 User data is stored in `%LocalAppData%\SOUNDAXA`:
 
-- library state
+- library state and settings, including the interface scale
 - imported audio files
 - WebView2 profile
 - Myinstants cache
 
 ## Troubleshooting
 
+- **No sound in Discord:** right-click the tray icon and choose **Reconnect VB-CABLE**.
+- **Delete the whole library:** **Settings → Danger zone → Delete all sounds**.
 - **Debug log:** `%TEMP%\SOUNDAXA-debug.log` (audio routing / WebView capture diagnostics). Include relevant lines when reporting an issue.
 
 ## License

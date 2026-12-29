@@ -7,6 +7,24 @@ public partial class App : Application
 {
     private const int MinBuild = 19041;
 
+    public bool RestartOnExit { get; set; }
+
+    // The new instance starts only after this one has saved and released its files.
+    protected override void OnExit(ExitEventArgs args)
+    {
+        base.OnExit(args);
+        if (!RestartOnExit) return;
+        try
+        {
+            using var current = System.Diagnostics.Process.GetCurrentProcess();
+            System.Diagnostics.Process.Start(current.MainModule!.FileName);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("SOUNDAXA could not restart: " + ex.Message, "SOUNDAXA", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     protected override void OnStartup(StartupEventArgs args)
     {
         DispatcherUnhandledException += (_, e) =>

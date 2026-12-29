@@ -59,8 +59,22 @@ public partial class MainWindow : Window
     private bool globalHotkeysRegistered;
     private int nextHotkeyId = 0x5000;
 
+    private Task<CoreWebView2Environment>? uiEnvironment;
+    private DispatcherTimer? revealTimer;
+    private bool warmingYouTube;
+
+    private static async Task<CoreWebView2Environment> CreateUiEnvironmentAsync()
+    {
+        var profile = Path.Combine(LibraryAudio.DataDirectory, "WebView2", "UI");
+        Directory.CreateDirectory(profile);
+        // Keeps the page rendering while the window is still cloaked.
+        var options = new CoreWebView2EnvironmentOptions("--disable-features=CalculateNativeWinOcclusion");
+        return await CoreWebView2Environment.CreateAsync(null, profile, options);
+    }
+
     public MainWindow()
     {
+        uiEnvironment = CreateUiEnvironmentAsync();
         InitializeComponent();
         System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
         {
@@ -101,6 +115,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            RevealWindow();
             MessageBox.Show(ex.Message, "SOUNDAXA could not start", MessageBoxButton.OK, MessageBoxImage.Error);
             allowClose = true;
             try { TrayIcon?.Dispose(); } catch { }
@@ -116,6 +131,42 @@ public partial class MainWindow : Window
             routingInitialized = true;
             await InitializeRoutingAsync();
         }
+        await WarmUpYouTubeAsync();
+    }
+
+    private async Task WarmUpYouTubeAsync()
+    {
+        await Task.Delay(1500);
+        if (closed || webReady || webInitAttempted || showingYouTube) return;
+        warmingYouTube = true;
+        // The control has to be visible to initialize, so keep it outside the window.
+        Canvas.SetLeft(YouTubeWeb, -10000);
+        Canvas.SetTop(YouTubeWeb, 0);
+        YouTubeWeb.Width = 1280;
+        YouTubeWeb.Height = 720;
+        try { await EnsureYouTubeAsync(); }
+        finally
+        {
+            warmingYouTube = false;
+            if (!closed) UpdateYouTubeVisibility();
+        }
+    }
+
+    private void SetCloaked(bool cloaked)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        var value = cloaked ? 1 : 0;
+        DwmSetWindowAttribute(hwnd, 13, ref value, sizeof(int));
+    }
+
+    private void RevealWindow()
+    {
+        if (revealTimer == null) return;
+        revealTimer.Stop();
+        revealTimer = null;
+        SetCloaked(false);
+        Activate();
     }
 
     private void ApplyMaximized16By9()
@@ -173,9 +224,7 @@ public partial class MainWindow : Window
         try
         {
             AppWeb.DefaultBackgroundColor = System.Drawing.Color.FromArgb(11, 13, 18);
-            var profile = Path.Combine(LibraryAudio.DataDirectory, "WebView2", "UI");
-            Directory.CreateDirectory(profile);
-            var env = await CoreWebView2Environment.CreateAsync(null, profile);
+            var env = await (uiEnvironment ??= CreateUiEnvironmentAsync());
             await AppWeb.EnsureCoreWebView2Async(env);
 
             var core = AppWeb.CoreWebView2;
@@ -187,10 +236,8 @@ public partial class MainWindow : Window
             core.Settings.IsPinchZoomEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.AreHostObjectsAllowed = false;
-#if !DEBUG
             core.Settings.AreBrowserAcceleratorKeysEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
-#endif
             core.SetVirtualHostNameToFolderMapping("app.local", Path.Combine(AppContext.BaseDirectory, "ui"), CoreWebView2HostResourceAccessKind.Allow);
             Directory.CreateDirectory(LibraryAudio.AudioDirectory);
             core.SetVirtualHostNameToFolderMapping("media.local", LibraryAudio.AudioDirectory, CoreWebView2HostResourceAccessKind.Allow);
@@ -209,11 +256,13 @@ public partial class MainWindow : Window
         }
         catch (WebView2RuntimeNotFoundException)
         {
+            uiEnvironment = null;
             await ShowWebView2WarningAsync();
             return false;
         }
         catch (Exception ex)
         {
+            uiEnvironment = null;
             Debug.WriteLine(ex);
             await ShowWebView2WarningAsync();
             return false;
@@ -223,6 +272,7 @@ public partial class MainWindow : Window
     private async Task ShowWebView2WarningAsync()
     {
         if (closed || appWebWarningOpen) return;
+        RevealWindow();
         appWebWarningOpen = true;
         HideYouTube();
         var appWebWasVisible = AppWeb?.Visibility == Visibility.Visible;
@@ -297,7 +347,13 @@ public partial class MainWindow : Window
             switch (type)
             {
                 case "ready":
+                    ApplyInterfaceScale();
                     SendInitial();
+                    Post(new { type = "warmup" });
+                    break;
+
+                case "painted":
+                    RevealWindow();
                     break;
 
                 case "add":
@@ -360,6 +416,11 @@ public partial class MainWindow : Window
                 case "settings.set":
                     if (msg["clickRestart"] != null) library.State.ClickRestart = Flag(msg, "clickRestart");
                     if (msg["allowOverlap"] != null) library.State.AllowOverlap = Flag(msg, "allowOverlap");
+                    if (msg["interfaceScale"] != null)
+                    {
+                        library.State.InterfaceScale = Math.Min(200, Math.Max(50, (int)Number(msg, "interfaceScale", 100)));
+                        ApplyInterfaceScale();
+                    }
                     QueueSave();
                     PushState();
                     break;
@@ -468,7 +529,9 @@ public partial class MainWindow : Window
                     break;
 
                 case "youtube.show":
-                    await ShowYouTubeAsync((double)Number(msg, "x", 0), Number(msg, "y", 0), Number(msg, "width", 1), Number(msg, "height", 1));
+                    // The page reports CSS pixels; WPF needs them multiplied by the interface scale.
+                    var zoom = AppWeb.ZoomFactor;
+                    await ShowYouTubeAsync(Number(msg, "x", 0) * zoom, Number(msg, "y", 0) * zoom, Number(msg, "width", 1) * zoom, Number(msg, "height", 1) * zoom);
                     break;
 
                 case "youtube.hide":
@@ -502,6 +565,12 @@ public partial class MainWindow : Window
             Debug.WriteLine(ex);
             if (!closed) Toast(ex.Message, "error");
         }
+    }
+
+    private void ApplyInterfaceScale()
+    {
+        var percent = Math.Min(200, Math.Max(50, library.State.InterfaceScale));
+        AppWeb.ZoomFactor = percent / 100d;
     }
 
     private void SendInitial()
@@ -539,6 +608,7 @@ public partial class MainWindow : Window
             myinstantsCompact = library.State.MyinstantsCompact,
             clickRestart = library.State.ClickRestart,
             allowOverlap = library.State.AllowOverlap,
+            interfaceScale = library.State.InterfaceScale,
             board = new { id = board.Id, name = board.Name, loop = board.Loop, count = board.Sounds.Count }
         });
     }
@@ -1477,7 +1547,7 @@ public partial class MainWindow : Window
     private void UpdateYouTubeVisibility()
     {
         if (YouTubeWeb == null) return;
-        var want = showingYouTube && (webReady || webInitializing) && !youTubeOccluded;
+        var want = (warmingYouTube || (showingYouTube && !youTubeOccluded)) && (webReady || webInitializing);
         var next = want ? Visibility.Visible : Visibility.Collapsed;
         YouTubeWeb.Visibility = next;
         if (want) BringYouTubeToFront();
@@ -1544,7 +1614,11 @@ public partial class MainWindow : Window
 
             var core = YouTubeWeb.CoreWebView2;
             if (core == null) throw new InvalidOperationException("WebView2 failed to initialize.");
-            core.Settings.AreDefaultContextMenusEnabled = true;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+            core.Settings.IsZoomControlEnabled = false;
+            core.Settings.IsPinchZoomEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.IsMuted = false;
 
@@ -1715,6 +1789,20 @@ public partial class MainWindow : Window
 
     private void TrayOpen_Click(object sender, RoutedEventArgs e) => ShowFromTray();
     private void TrayStopAll_Click(object sender, RoutedEventArgs e) { if (ready) StopAllPlayback(); }
+    private async void TrayReconnect_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ready || closed || !routingInitialized || routingBusy) return;
+        // Re-read the devices first, so a newly installed or re-enabled cable is picked up.
+        await RefreshDevicesAsync();
+        if (!closed && !routingBusy) await ReconnectRouting(true);
+    }
+
+    private void TrayRestart_Click(object sender, RoutedEventArgs e)
+    {
+        ((App)Application.Current).RestartOnExit = true;
+        TrayExit_Click(sender, e);
+    }
+
     private void TrayExit_Click(object sender, RoutedEventArgs e)
     {
         allowClose = true;
@@ -1728,6 +1816,10 @@ public partial class MainWindow : Window
         var src = (HwndSource?)PresentationSource.FromVisual(this);
         src?.AddHook(WndProc);
         ApplyDwmStyle(new WindowInteropHelper(this).Handle);
+        SetCloaked(true);
+        revealTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        revealTimer.Tick += (_, _) => RevealWindow();
+        revealTimer.Start();
         RegisterGlobalHotkeys();
     }
 
@@ -1736,12 +1828,27 @@ public partial class MainWindow : Window
         if (hwnd == IntPtr.Zero) return;
         var dark = 1;
         var round = 2;
-        var systemBorder = unchecked((int)0xFFFFFFFF);
         try
         {
             DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
             DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
-            DwmSetWindowAttribute(hwnd, 34, ref systemBorder, sizeof(int));
+            ApplyBorderColor(hwnd, true);
+        }
+        catch (Exception ex) { Debug.WriteLine(ex); }
+    }
+
+    // DWMWA_BORDER_COLOR: the accent while active, the system default otherwise (Windows 11 only).
+    private static void ApplyBorderColor(IntPtr hwnd, bool active)
+    {
+        var color = unchecked((int)0xFFFFFFFF);
+        try
+        {
+            if (active)
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM");
+                if (key?.GetValue("AccentColor") is int accent) color = accent & 0x00FFFFFF;
+            }
+            DwmSetWindowAttribute(hwnd, 34, ref color, sizeof(int));
         }
         catch (Exception ex) { Debug.WriteLine(ex); }
     }
@@ -1769,6 +1876,10 @@ public partial class MainWindow : Window
             }
             return IntPtr.Zero;
         }
+
+        const int WM_ACTIVATE = 0x6, WM_SETTINGCHANGE = 0x1A, WM_DWMCOLORIZATIONCOLORCHANGED = 0x320;
+        if (msg == WM_ACTIVATE) ApplyBorderColor(hwnd, (wParam.ToInt64() & 0xFFFF) != 0);
+        else if (msg is WM_SETTINGCHANGE or WM_DWMCOLORIZATIONCOLORCHANGED) ApplyBorderColor(hwnd, IsActive);
 
         if (msg != WM_GETMINMAXINFO) return IntPtr.Zero;
         var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
@@ -2146,9 +2257,9 @@ public class ContentDialog
 
     private static Button CreateButton(string text, bool isPrimary, Action onClick)
     {
-        var rest = isPrimary ? Color.FromRgb(96, 205, 255) : Color.FromRgb(55, 55, 55);
+        var rest = isPrimary ? Color.FromRgb(111, 214, 163) : Color.FromRgb(55, 55, 55);
         var hover = Lighten(rest, isPrimary ? 0.18 : 0.12);
-        var press = isPrimary ? Color.FromRgb(78, 170, 212) : Color.FromRgb(44, 44, 44);
+        var press = isPrimary ? Color.FromRgb(90, 180, 136) : Color.FromRgb(44, 44, 44);
         var brush = new SolidColorBrush(rest);
         var scale = new ScaleTransform(1, 1);
 
