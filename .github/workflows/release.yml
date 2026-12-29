@@ -9,12 +9,17 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    env:
-      APP_VERSION: ${{ github.ref_name }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Read version from installer.iss
+        shell: pwsh
+        run: |
+          $match = Select-String -Path installer\installer.iss -Pattern '#define AppVersion "([^"]+)"'
+          if (-not $match) { throw "AppVersion not found in installer.iss" }
+          "APP_VERSION=$($match.Matches[0].Groups[1].Value)" >> $env:GITHUB_ENV
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
@@ -33,7 +38,7 @@ jobs:
         run: cargo build --release --locked --manifest-path router/Cargo.toml
 
       - name: Publish
-        run: dotnet publish SOUNDAXA.csproj -c Release -o publish
+        run: dotnet publish SOUNDAXA.csproj -c Release -o publish -p:Version=${{ env.APP_VERSION }}
 
       - name: Package portable zip
         shell: pwsh
@@ -57,8 +62,9 @@ jobs:
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: SOUNDAXA ${{ github.ref_name }}
+          tag_name: v${{ env.APP_VERSION }}
+          target_commitish: ${{ github.sha }}
+          name: SOUNDAXA v${{ env.APP_VERSION }}
           generate_release_notes: false
           files: |
             artifacts/SOUNDAXA-${{ env.APP_VERSION }}-win-x64-portable.zip
