@@ -10,6 +10,79 @@ const host = window.chrome && window.chrome.webview ? window.chrome.webview : nu
 const post = (m) => { try { host && host.postMessage(m); } catch (e) { console.warn('post failed', e); } };
 const anim = (el, frames, opts) => (reduceMotion || !el.animate ? null : el.animate(frames, opts));
 
+addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false, capture: true });
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && !e.altKey && ['+', '=', '-', '0'].includes(k) && !state.hotkeyRecording) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (k === '0') setScale(100);
+    else stepScale(k === '-' ? -1 : 1);
+    return;
+  }
+  const devTools = k === 'f12' || (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(k));
+  const browser = ['f3', 'f5', 'f7'].includes(k) || (e.ctrlKey && ['+', '-', '=', '0', 'r', 'p', 's', 'u', 'g', 'f'].includes(k));
+  if (devTools || browser) e.preventDefault();
+}, true);
+
+async function warmUp() {
+  if (!state.miHomeLoaded) {
+    state.miHomeLoaded = true;
+    requestInstantsHome();
+  }
+  const assets = Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))]);
+  await Promise.race([assets, new Promise((done) => setTimeout(done, 1500))]);
+  let sent = false;
+  const painted = () => { if (!sent) { sent = true; post({ type: 'painted' }); } };
+  requestAnimationFrame(() => requestAnimationFrame(painted));
+  setTimeout(painted, 400);
+}
+
+const SCALES = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
+const nearestScale = (v) => SCALES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+let paintScale = null;
+
+function setScale(value) {
+  state.interfaceScale = nearestScale(value);
+  if (paintScale) paintScale();
+  post({ type: 'settings.set', interfaceScale: state.interfaceScale });
+}
+
+function stepScale(direction) {
+  const i = SCALES.indexOf(nearestScale(state.interfaceScale));
+  setScale(SCALES[clamp(i + direction, 0, SCALES.length - 1)]);
+}
+
+function scalePanel() {
+  const panel = el('div', 'card-panel');
+  const head = el('div', 'card-panel-head');
+  head.append(el('h3', null, 'Interface scale'));
+  const input = el('input', 'scale-input');
+  input.type = 'range';
+  input.min = '0';
+  input.max = String(SCALES.length - 1);
+  input.step = '1';
+  input.setAttribute('aria-label', 'Interface scale');
+  const marks = el('div', 'scale-marks');
+  SCALES.forEach((v, i) => {
+    const mark = button(v + '%', 'scale-mark');
+    mark.style.setProperty('--p', i / (SCALES.length - 1));
+    mark.addEventListener('click', () => setScale(v));
+    marks.append(mark);
+  });
+  const fill = () => {
+    input.style.setProperty('--v', (input.value / (SCALES.length - 1) * 100) + '%');
+    [...marks.children].forEach((m, i) => m.classList.toggle('active', i === Number(input.value)));
+  };
+  paintScale = () => { input.value = String(SCALES.indexOf(nearestScale(state.interfaceScale))); fill(); };
+  input.addEventListener('input', fill);
+  // Applied on release, so the slider does not move under the pointer mid-drag.
+  input.addEventListener('change', () => setScale(SCALES[Number(input.value)]));
+  paintScale();
+  panel.append(head, marks, input, el('div', 'mini-note', 'You can also use Ctrl +, Ctrl - and Ctrl 0 to reset.'));
+  return panel;
+}
+
 const ICON = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.6" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="3.6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="3.6" cy="18" r="1" fill="currentColor" stroke="none"/>',
@@ -72,6 +145,7 @@ const hueOf = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.cod
 const PREVIEW_ID = 'myinstants-preview';
 
 const state = {
+  interfaceScale: 100,
   volume: 1,
   lastVolume: 1,
   muted: false,
@@ -342,52 +416,32 @@ function syncBoardUI() {
   }
 }
 
-function openBoardSettings() {
-  const body = el('div', 'stack');
-
-  const danger = el('div', 'card-panel danger-panel');
-  const dhead = el('div', 'card-panel-head');
-  dhead.append(el('h3', null, 'Danger zone'));
-  danger.append(dhead);
-  const delRow = el('div', 'setting-row');
-  const delText = el('div', 'setting-text');
-  delText.append(el('div', 'setting-title', 'Delete all sounds'));
-  delText.append(el('div', 'mini-note', 'Removes every sound from your offline library. This cannot be undone.'));
-  const delBtn = button('Delete all sounds', 'btn danger');
-  delBtn.innerHTML = ico('trash') + '<span>Delete all sounds</span>';
-  delRow.append(delText, delBtn);
-  danger.append(delRow);
-  body.append(danger);
-
-  const foot = el('div', 'modal-foot');
-  const spacer = el('div', 'spacer');
-  const close = button('Done', 'btn primary');
-  foot.append(spacer, close);
-
-  const n = Number(state.board.count || 0);
-  const m = openModal({
-    title: 'Library settings',
-    subtitle: n === 1 ? '1 sound' : `${n} sounds`,
-    body,
-    footer: foot,
-  });
-
-  delBtn.addEventListener('click', () => {
-    if (delBtn.dataset.armed !== 'true') {
-      delBtn.dataset.armed = 'true';
-      delBtn.innerHTML = ico('trash') + '<span>Click again to delete</span>';
-      delBtn.classList.add('armed');
-      setTimeout(() => { if (delBtn.isConnected) { delBtn.dataset.armed = 'false'; delBtn.innerHTML = ico('trash') + '<span>Delete all sounds</span>'; delBtn.classList.remove('armed'); } }, 2500);
+function dangerPanel(onDelete) {
+  const panel = el('div', 'card-panel danger-panel');
+  const head = el('div', 'card-panel-head');
+  head.append(el('h3', null, 'Danger zone'));
+  const row = el('div', 'setting-row');
+  const text = el('div', 'setting-text');
+  text.append(el('div', 'setting-title', 'Delete all sounds'));
+  text.append(el('div', 'mini-note', 'Removes every sound from your offline library. This cannot be undone.'));
+  const btn = button('Delete all sounds', 'btn danger');
+  const idle = ico('trash') + '<span>Delete all sounds</span>';
+  btn.innerHTML = idle;
+  row.append(text, btn);
+  panel.append(head, row);
+  btn.addEventListener('click', () => {
+    if (btn.dataset.armed !== 'true') {
+      btn.dataset.armed = 'true';
+      btn.innerHTML = ico('trash') + '<span>Click again to delete</span>';
+      btn.classList.add('armed');
+      setTimeout(() => { if (btn.isConnected) { btn.dataset.armed = 'false'; btn.innerHTML = idle; btn.classList.remove('armed'); } }, 2500);
       return;
     }
     post({ type: 'board.delete', id: state.board.id });
-    m.close();
+    onDelete();
   });
-
-  close.addEventListener('click', m.close);
+  return panel;
 }
-
-document.querySelector('#boardSettings')?.addEventListener('click', openBoardSettings);
 function updateCount() {
   const n = state.active.size
     + (state.previewPlaying || state.previewLoading ? 1 : 0)
@@ -1695,8 +1749,7 @@ function volumeTile(label, note) {
   };
 }
 
-function levelMeter(label) {
-  const SEGMENTS = 48;
+function levelMeter(label, SEGMENTS = 48) {
   const MAX = 2;
   const ATTACK_INSTANT = true;
   const RELEASE_PER_MS = 0.00065;
@@ -1814,7 +1867,7 @@ function buildAudioModal() {
   playback.append(playbackHead, playbackSwitches);
 
   const status = el('div', 'mini-note');
-  body.append(gridWrap, micField, refreshRow, levels, radios, playback, status);
+  body.append(gridWrap, micField, refreshRow, levels, radios, playback, scalePanel(), dangerPanel(() => m.close()), status);
 
   const foot = el('div', 'modal-foot');
   const reconnect = button('Reconnect', 'btn subtle');
@@ -1830,7 +1883,7 @@ function buildAudioModal() {
     subtitle: 'Audio devices, routing, and playback behavior.',
     body,
     footer: foot,
-    onClose: () => { audioRefs = null; volumeBinders.broadcast = volumeBinders.listening = volumeBinders.mic = null; },
+    onClose: () => { paintScale = null; audioRefs = null; volumeBinders.broadcast = volumeBinders.listening = volumeBinders.mic = null; },
   });
 
   const gather = () => ({
@@ -1912,6 +1965,15 @@ function buildAudioModal() {
 }
 
 $('#openAudio').addEventListener('click', buildAudioModal);
+
+// Same 0-200% scale as the sliders above, so no second set of labels.
+const mainMeters = [['#broadcastVolControl', 'Broadcast output level'], ['#listeningVolControl', 'Listening output level']]
+  .map(([id, label]) => {
+    const m = levelMeter(label, 80);
+    m.meter.querySelector('.meter-scale').remove();
+    $(id).append(m.meter);
+    return m;
+  });
 
 $('#chipMic').addEventListener('click', () => {
   const r = state.routing;
@@ -2226,11 +2288,11 @@ addEventListener('resize', () => {
 });
 
 const winMax = $('#winMax');
-$('#brand').addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
-  post({ type: 'window.drag' });
+$('#titlebar').addEventListener('mousedown', (e) => {
+  if (e.button !== 0 || e.target.closest('.tabs, .window-controls')) return;
+  e.preventDefault();
+  post({ type: e.detail === 2 ? 'window.maximize' : 'window.drag' });
 });
-$('#brand').addEventListener('dblclick', () => post({ type: 'window.maximize' }));
 $('#winMin').addEventListener('click', () => post({ type: 'window.minimize' }));
 winMax.addEventListener('click', () => post({ type: 'window.maximize' }));
 $('#winClose').addEventListener('click', () => post({ type: 'window.close' }));
@@ -2366,6 +2428,10 @@ host && host.addEventListener('message', (e) => {
   const m = e.data;
   if (!m || !m.type) return;
   switch (m.type) {
+    case 'warmup':
+      warmUp();
+      break;
+
     case 'state':
       if (!state.dragging && typeof m.volume === 'number') {
         state.volume = clamp(m.volume, 0, 2);
@@ -2375,6 +2441,7 @@ host && host.addEventListener('message', (e) => {
       }
       state.loopAll = !!m.loopAll;
       if (typeof m.clickRestart === 'boolean') state.clickRestart = m.clickRestart;
+      if (typeof m.interfaceScale === 'number') { state.interfaceScale = m.interfaceScale; if (paintScale) paintScale(); }
       if (typeof m.allowOverlap === 'boolean') state.allowOverlap = m.allowOverlap;
       if (m.board) { state.board = { ...state.board, ...m.board }; syncBoardUI(); }
       syncLoopAll();
@@ -2420,6 +2487,8 @@ host && host.addEventListener('message', (e) => {
       break;
 
     case 'routing.meter':
+      mainMeters[0].paintMeter(m.broadcast);
+      mainMeters[1].paintMeter(m.listening);
       if (audioRefs) audioRefs.paintMeters(m);
       break;
 
