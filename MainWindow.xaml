@@ -50,6 +50,7 @@
                                 Text="&#xE8A7;" />
                         </MenuItem.Icon>
                     </MenuItem>
+                    <Separator Style="{StaticResource TraySeparatorStyle}" />
                     <MenuItem
                         Click="TrayStopAll_Click"
                         Header="Stop all sounds"
@@ -62,7 +63,31 @@
                                 Text="&#xE71A;" />
                         </MenuItem.Icon>
                     </MenuItem>
+                    <MenuItem
+                        Click="TrayReconnect_Click"
+                        Header="Reconnect VB-CABLE"
+                        Style="{StaticResource TrayMenuItemStyle}">
+                        <MenuItem.Icon>
+                            <TextBlock
+                                FontFamily="{StaticResource IconFont}"
+                                FontSize="14"
+                                Foreground="{StaticResource MutedBrush}"
+                                Text="&#xE71B;" />
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <Separator Style="{StaticResource TraySeparatorStyle}" />
+                    <MenuItem
+                        Click="TrayRestart_Click"
+                        Header="Restart SOUNDAXA"
+                        Style="{StaticResource TrayMenuItemStyle}">
+                        <MenuItem.Icon>
+                            <TextBlock
+                                FontFamily="{StaticResource IconFont}"
+                                FontSize="14"
+                                Foreground="{StaticResource MutedBrush}"
+                                Text="&#xE72C;" />
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem
                         Click="TrayExit_Click"
                         Header="Exit"
@@ -72,7 +97,7 @@
                                 FontFamily="{StaticResource IconFont}"
                                 FontSize="14"
                                 Foreground="{StaticResource DangerBrush}"
-                                Text="&#xE711;" />
+                                Text="&#xE7E8;" />
                         </MenuItem.Icon>
                     </MenuItem>
                 </ContextMenu>
